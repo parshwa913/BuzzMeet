@@ -14,10 +14,8 @@ import AssignmentDetail from './pages/AssignmentDetail';
 import AssignmentForm from './pages/AssignmentForm';
 import RoomAssignments from './pages/RoomAssignments';
 import Employees from './pages/Employees';
-import ManageRoles from './pages/ManageRoles';
 import Notifications from './pages/Notifications';
 import AuditLogs from './pages/AuditLogs';
-import AddUser from './pages/AddUser';
 
 function App() {
   return (
@@ -35,11 +33,11 @@ function App() {
             {/* Rooms */}
             <Route path="/rooms" element={<Rooms />} />
             <Route path="/rooms/new" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><RoomForm /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ADMIN', 'MANAGER']}><RoomForm /></ProtectedRoute>
             } />
             <Route path="/rooms/:roomId" element={<RoomDetail />} />
             <Route path="/rooms/:roomId/edit" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><RoomForm /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ADMIN', 'MANAGER']}><RoomForm /></ProtectedRoute>
             } />
 
             {/* Assignments / Meetings */}
@@ -52,21 +50,13 @@ function App() {
 
             {/* Employees */}
             <Route path="/employees" element={<Employees />} />
-            <Route path="/employees/new" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><AddUser /></ProtectedRoute>
-            } />
 
             {/* Notifications */}
             <Route path="/notifications" element={<Notifications />} />
 
-            {/* Manage Roles - Admin only */}
-            <Route path="/manage-roles" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><ManageRoles /></ProtectedRoute>
-            } />
-
             {/* Audit Logs - Admin only */}
             <Route path="/audit-logs" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><AuditLogs /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ADMIN', 'MANAGER', 'APPROVER']}><AuditLogs /></ProtectedRoute>
             } />
           </Route>
         </Routes>

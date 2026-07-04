@@ -2,9 +2,6 @@ FROM maven:3.9-eclipse-temurin-25
 
 WORKDIR /app
 
-# Copy Maven settings to use Rocket Software Artifactory as mirror
-COPY settings.xml /app/settings.xml
-
 # Copy pom.xml and source code
 COPY pom.xml .
 COPY src ./src
@@ -13,4 +10,4 @@ COPY src ./src
 EXPOSE 8080
 
 # Run Spring Boot with DevTools for hot reload
-CMD ["mvn", "spring-boot:run", "-s", "/app/settings.xml"]
+CMD ["mvn", "spring-boot:run"]

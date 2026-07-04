@@ -12,7 +12,7 @@ const STATUS_COLORS = {
 };
 
 export default function Assignments() {
-  const { user, isManager } = useAuth();
+  const { isOrganizer } = useAuth();
   const [assignments, setAssignments] = useState([]);
   const [filters, setFilters] = useState({ status: '', priority: '', fromUtc: '', toUtc: '' });
   const [loading, setLoading] = useState(true);
@@ -57,15 +57,17 @@ export default function Assignments() {
       <div className="filters-bar">
         <select name="status" value={filters.status} onChange={handleFilterChange}>
           <option value="">All Status</option>
-          <option value="ACTIVE">Active</option>
-          <option value="PENDING">Pending</option>
+          <option value="SCHEDULED">Scheduled</option>
+          <option value="DRAFT">Draft</option>
           <option value="CANCELLED">Cancelled</option>
+          <option value="COMPLETED">Completed</option>
           <option value="OVERRIDDEN">Overridden</option>
         </select>
         <select name="priority" value={filters.priority} onChange={handleFilterChange}>
           <option value="">All Priority</option>
+          <option value="URGENT">Urgent</option>
           <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
+          <option value="NORMAL">Normal</option>
           <option value="LOW">Low</option>
         </select>
         <input type="date" name="fromUtc" value={filters.fromUtc} onChange={handleFilterChange} placeholder="From" />
@@ -77,7 +79,7 @@ export default function Assignments() {
         <div className="page-loading">Loading meetings...</div>
       ) : assignments.length === 0 ? (
         <div className="empty-state">
-          <p>No meetings found. {isManager() ? 'Schedule your first meeting!' : 'Check back later.'}</p>
+          <p>No meetings found. {isOrganizer() ? 'Schedule your first meeting!' : 'Check back later.'}</p>
         </div>
       ) : (
         <div className="table-container">

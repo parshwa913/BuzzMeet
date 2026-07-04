@@ -7,7 +7,6 @@ import java.util.Set;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZonedDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -57,8 +56,8 @@ public class AssignmentService {
         }
 
         Integer assignmentId = nextId("Assignments", "AssignmentId");
-        String sql = "INSERT INTO Assignments (AssignmentId, OrganizerId, MeetingTitle, Description, StartUTC, EndUTC, SecondaryTimeZoneId, OrganizerTimeZone, Status, Priority, CreatedAt, UpdatedAt, CancelledBy, OverriddenBy, PreviousAssignmentId, IsRecurring, RecurrencePattern) "
-                + "VALUES (:assignmentId, :organizerId, :meetingTitle, :description, :startUtc, :endUtc, :secondaryTimeZoneId, :organizerTimeZone, :status, :priority, UTC_TIMESTAMP(), UTC_TIMESTAMP(), :cancelledBy, :overriddenBy, :previousAssignmentId, :isRecurring, :recurrencePattern)";
+        String sql = "INSERT INTO Assignments (AssignmentId, OrganizerId, MeetingTitle, Description, StartUTC, EndUTC, SecondaryTimeZoneId, Status, Priority, CreatedAt, UpdatedAt, CancelledBy, OverriddenBy, PreviousAssignmentId, IsRecurring, RecurrencePattern) "
+                + "VALUES (:assignmentId, :organizerId, :meetingTitle, :description, :startUtc, :endUtc, :secondaryTimeZoneId, :status, :priority, NOW(), NOW(), :cancelledBy, :overriddenBy, :previousAssignmentId, :isRecurring, :recurrencePattern)";
         MapSqlParameterSource params = new MapSqlParameterSource();
         params.addValue("assignmentId", assignmentId);
         params.addValue("organizerId", organizerId);
@@ -67,7 +66,6 @@ public class AssignmentService {
         params.addValue("startUtc", normalizeUtc(getString(request, "startUtc"), "startUtc"));
         params.addValue("endUtc", normalizeUtc(getString(request, "endUtc"), "endUtc"));
         params.addValue("secondaryTimeZoneId", getInteger(request, "secondaryTimeZoneId"));
-        params.addValue("organizerTimeZone", getString(request, "organizerTimeZone"));
         params.addValue("status", normalizeStatus(getString(request, "status"), "SCHEDULED", ASSIGNMENT_STATUSES,
             "status"));
         params.addValue("priority", normalizeStatus(getString(request, "priority"), "NORMAL", PRIORITY_STATUSES,
@@ -118,7 +116,7 @@ public class AssignmentService {
             params.addValue("toUtc", toUtc);
         }
         sql += " GROUP BY a.AssignmentId ORDER BY a.StartUTC";
-        return normalizeRows(jdbc.queryForList(sql, params));
+        return jdbc.queryForList(sql, params);
     }
 
     public Map<String, Object> getAssignment(Integer assignmentId) {
@@ -128,7 +126,7 @@ public class AssignmentService {
         if (rows.isEmpty()) {
             throw new ResourceNotFoundException("Assignment not found: " + assignmentId);
         }
-        return normalizeRow(rows.get(0));
+        return rows.get(0);
     }
 
     public void updateAssignment(Integer assignmentId, Map<String, Object> request) {
@@ -136,7 +134,7 @@ public class AssignmentService {
         Map<String, Object> existing = getAssignment(assignmentId);
         Map<String, Object> merged = new HashMap<>(existing);
         merged.putAll(request);
-        String sql = "UPDATE Assignments SET OrganizerId = :organizerId, MeetingTitle = :meetingTitle, Description = :description, StartUTC = :startUtc, EndUTC = :endUtc, SecondaryTimeZoneId = :secondaryTimeZoneId, OrganizerTimeZone = :organizerTimeZone, Status = :status, Priority = :priority, UpdatedAt = UTC_TIMESTAMP(), CancelledBy = :cancelledBy, OverriddenBy = :overriddenBy, PreviousAssignmentId = :previousAssignmentId, IsRecurring = :isRecurring, RecurrencePattern = :recurrencePattern WHERE AssignmentId = :assignmentId";
+        String sql = "UPDATE Assignments SET OrganizerId = :organizerId, MeetingTitle = :meetingTitle, Description = :description, StartUTC = :startUtc, EndUTC = :endUtc, SecondaryTimeZoneId = :secondaryTimeZoneId, Status = :status, Priority = :priority, UpdatedAt = NOW(), CancelledBy = :cancelledBy, OverriddenBy = :overriddenBy, PreviousAssignmentId = :previousAssignmentId, IsRecurring = :isRecurring, RecurrencePattern = :recurrencePattern WHERE AssignmentId = :assignmentId";
         MapSqlParameterSource params = new MapSqlParameterSource();
         params.addValue("assignmentId", assignmentId);
         params.addValue("organizerId", getIntegerAny(merged, "organizerId", "OrganizerId"));
@@ -145,7 +143,6 @@ public class AssignmentService {
         params.addValue("startUtc", normalizeUtc(getStringAny(merged, "startUtc", "StartUTC"), "startUtc"));
         params.addValue("endUtc", normalizeUtc(getStringAny(merged, "endUtc", "EndUTC"), "endUtc"));
         params.addValue("secondaryTimeZoneId", getIntegerAny(merged, "secondaryTimeZoneId", "SecondaryTimeZoneId"));
-        params.addValue("organizerTimeZone", getStringAny(merged, "organizerTimeZone", "OrganizerTimeZone"));
         params.addValue("status", normalizeStatus(getStringAny(merged, "status", "Status"), "SCHEDULED",
             ASSIGNMENT_STATUSES, "status"));
         params.addValue("priority", normalizeStatus(getStringAny(merged, "priority", "Priority"), "NORMAL",
@@ -220,13 +217,13 @@ public class AssignmentService {
             params.addValue("toUtc", toUtc);
         }
         sql += " ORDER BY ma.StartUTC";
-        return normalizeRows(jdbc.queryForList(sql, params));
+        return jdbc.queryForList(sql, params);
     }
 
     public List<Map<String, Object>> getAssignmentRoomAssignments(Integer assignmentId) {
         String sql = "SELECT ma.* FROM Meeting_Assignments ma WHERE ma.AssignmentId = :assignmentId ORDER BY ma.StartUTC";
         MapSqlParameterSource params = new MapSqlParameterSource("assignmentId", assignmentId);
-        return normalizeRows(jdbc.queryForList(sql, params));
+        return jdbc.queryForList(sql, params);
     }
 
     public void addRoomAssignment(Integer assignmentId, Map<String, Object> request) {
@@ -316,7 +313,7 @@ public class AssignmentService {
                 + "JOIN Meeting_Assignments ma ON vr.MeetingAssignmentId = ma.MeetingAssignmentId "
                 + "WHERE ma.AssignmentId = :assignmentId ORDER BY vr.CreatedAt";
         MapSqlParameterSource params = new MapSqlParameterSource("assignmentId", assignmentId);
-        return normalizeRows(jdbc.queryForList(sql, params));
+        return jdbc.queryForList(sql, params);
     }
 
     public void addAssignmentVideoReservation(Integer assignmentId, Map<String, Object> request) {
@@ -332,7 +329,7 @@ public class AssignmentService {
         }
         Integer videoReservationId = nextId("Video_Reservations", "VideoReservationId");
         String insert = "INSERT INTO Video_Reservations (VideoReservationId, MeetingAssignmentId, LocationId, TimeZoneId, VideoTitle, IsPrimaryLocation, IsVideoEnabled, ConnectionLink, DialInInfo, Status, CreatedAt) "
-                + "VALUES (:videoReservationId, :meetingAssignmentId, :locationId, :timeZoneId, :videoTitle, :isPrimaryLocation, :isVideoEnabled, :connectionLink, :dialInInfo, :status, UTC_TIMESTAMP())";
+                + "VALUES (:videoReservationId, :meetingAssignmentId, :locationId, :timeZoneId, :videoTitle, :isPrimaryLocation, :isVideoEnabled, :connectionLink, :dialInInfo, :status, NOW())";
         MapSqlParameterSource params = new MapSqlParameterSource();
         params.addValue("videoReservationId", videoReservationId);
         params.addValue("meetingAssignmentId", meetingAssignmentId);
@@ -355,7 +352,7 @@ public class AssignmentService {
         if (rows.isEmpty()) {
             throw new ResourceNotFoundException("Video reservation not found: " + videoReservationId);
         }
-        return normalizeRow(rows.get(0));
+        return rows.get(0);
     }
 
     public void updateVideoReservation(Integer videoReservationId, Map<String, Object> request) {
@@ -397,7 +394,7 @@ public class AssignmentService {
         params.addValue("cancelledBy", getInteger(request, "cancelledBy"));
         params.addValue("status", normalizeStatus(getString(request, "status"), "CANCELLED", ASSIGNMENT_STATUSES,
             "status"));
-        String sql = "UPDATE Assignments SET Status = :status, CancelledBy = :cancelledBy, UpdatedAt = UTC_TIMESTAMP() WHERE AssignmentId = :assignmentId";
+        String sql = "UPDATE Assignments SET Status = :status, CancelledBy = :cancelledBy, UpdatedAt = NOW() WHERE AssignmentId = :assignmentId";
         int updated = jdbc.update(sql, params);
         if (updated == 0) {
             throw new ResourceNotFoundException("Assignment not found: " + assignmentId);
@@ -415,7 +412,7 @@ public class AssignmentService {
         params.addValue("overriddenBy", currentUserService.currentEmployeeId());
         params.addValue("status", normalizeStatus(getString(request, "status"), "OVERRIDDEN", ASSIGNMENT_STATUSES,
             "status"));
-        String sql = "UPDATE Assignments SET Status = :status, OverriddenBy = :overriddenBy, UpdatedAt = UTC_TIMESTAMP() WHERE AssignmentId = :assignmentId";
+        String sql = "UPDATE Assignments SET Status = :status, OverriddenBy = :overriddenBy, UpdatedAt = NOW() WHERE AssignmentId = :assignmentId";
         int updated = jdbc.update(sql, params);
         if (updated == 0) {
             throw new ResourceNotFoundException("Assignment not found: " + assignmentId);
@@ -438,7 +435,7 @@ public class AssignmentService {
         Integer participantId = nextId("Meeting_Participants", "ParticipantId");
 
         String sql = "INSERT INTO Meeting_Participants (ParticipantId, AssignmentId, EmployeeId, Status, ResponseStatus, Responsibility, InviteSentAt, ResponseAt) "
-                + "VALUES (:participantId, :assignmentId, :employeeId, :status, :responseStatus, :responsibility, UTC_TIMESTAMP(), :responseAt)";
+                + "VALUES (:participantId, :assignmentId, :employeeId, :status, :responseStatus, :responsibility, NOW(), :responseAt)";
         MapSqlParameterSource params = new MapSqlParameterSource();
         params.addValue("participantId", participantId);
         params.addValue("assignmentId", assignmentId);
@@ -476,7 +473,7 @@ public class AssignmentService {
         if (rows.isEmpty()) {
             throw new ResourceNotFoundException("Meeting assignment not found: " + meetingAssignmentId);
         }
-        return normalizeRow(rows.get(0));
+        return rows.get(0);
     }
 
     private void assertCanEditAssignment(Integer assignmentId) {
@@ -577,28 +574,28 @@ public class AssignmentService {
             return null;
         }
         String candidate = value.trim();
-        // Accept ISO instant with explicit UTC marker (Z or +00:00)
         try {
             Instant instant = Instant.parse(candidate);
             return DB_UTC_FORMAT.format(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
         } catch (DateTimeParseException ignored) {
         }
-        // Accept ISO offset datetime — convert to UTC
         try {
             OffsetDateTime offsetDateTime = OffsetDateTime.parse(candidate);
             return DB_UTC_FORMAT.format(offsetDateTime.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
         } catch (DateTimeParseException ignored) {
         }
-        // Accept ISO zoned datetime (e.g. with IANA zone) — convert to UTC
         try {
-            ZonedDateTime zoned = ZonedDateTime.parse(candidate);
-            return DB_UTC_FORMAT.format(zoned.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime());
+            LocalDateTime localDateTime = LocalDateTime.parse(candidate, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+            return DB_UTC_FORMAT.format(localDateTime);
         } catch (DateTimeParseException ignored) {
         }
-        // Reject bare local datetime strings — no timezone context, cannot store safely.
-        // Frontend MUST send ISO strings with explicit UTC offset (e.g. 2026-07-01T10:00:00Z).
+        try {
+            LocalDateTime localDateTime = LocalDateTime.parse(candidate, DB_UTC_FORMAT);
+            return DB_UTC_FORMAT.format(localDateTime);
+        } catch (DateTimeParseException ignored) {
+        }
         throw new IllegalArgumentException(
-                "Invalid " + fieldName + " format. Send ISO UTC string with timezone offset, e.g. 2026-07-01T10:00:00Z or 2026-07-01T10:00:00+05:30");
+                "Invalid " + fieldName + " format. Use ISO UTC (e.g. 2026-07-01T13:00:00Z) or yyyy-MM-dd HH:mm:ss");
     }
 
     private String toYesNo(Object value) {
@@ -613,49 +610,5 @@ public class AssignmentService {
             return null;
         }
         return text.equals("Y") || text.equals("YES") || text.equals("TRUE") ? "Y" : "N";
-    }
-
-    // Returns ISO UTC string (Z suffix) from a DB DATETIME column value.
-    // MySQL JDBC driver returns java.sql.Timestamp for DATETIME columns;
-    // Timestamp.toString() adds fractional seconds ("2026-07-01 10:00:00.0")
-    // which would break LocalDateTime.parse with "yyyy-MM-dd HH:mm:ss" pattern.
-    private String toUtcIsoString(Object dbValue) {
-        if (dbValue == null) return null;
-        // java.sql.Timestamp — the most common type from MySQL JDBC
-        if (dbValue instanceof java.sql.Timestamp ts) {
-            return ts.toLocalDateTime().atOffset(ZoneOffset.UTC).toInstant().toString();
-        }
-        // java.time.LocalDateTime — returned by some JDBC configs
-        if (dbValue instanceof LocalDateTime ldt) {
-            return ldt.atOffset(ZoneOffset.UTC).toInstant().toString();
-        }
-        // String fallback — strip optional fractional seconds before parsing
-        String s = dbValue.toString().trim();
-        String stripped = s.contains(".") && s.indexOf(".") > 16 ? s.substring(0, s.lastIndexOf('.')) : s;
-        try {
-            LocalDateTime ldt = LocalDateTime.parse(stripped, DB_UTC_FORMAT);
-            return ldt.atOffset(ZoneOffset.UTC).toInstant().toString();
-        } catch (DateTimeParseException e) {
-            return s;
-        }
-    }
-
-    // Converts a single row so that StartUTC / EndUTC / CreatedAt / UpdatedAt are
-    // ISO UTC strings (with trailing 'Z'), not raw MySQL DATETIME strings.
-    private Map<String, Object> normalizeRow(Map<String, Object> row) {
-        if (row == null) return null;
-        Map<String, Object> result = new HashMap<>(row);
-        for (String col : new String[]{"StartUTC", "EndUTC", "CreatedAt", "UpdatedAt",
-                                       "InviteSentAt", "ResponseAt", "SentAt"}) {
-            if (result.containsKey(col)) {
-                result.put(col, toUtcIsoString(result.get(col)));
-            }
-        }
-        return result;
-    }
-
-    private List<Map<String, Object>> normalizeRows(List<Map<String, Object>> rows) {
-        if (rows == null) return null;
-        return rows.stream().map(this::normalizeRow).toList();
     }
 }

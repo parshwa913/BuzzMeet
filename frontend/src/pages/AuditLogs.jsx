@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { formatInTimeZone, parseApiDateTime } from '../api/client';
 import { getAuditLogs } from '../api/notifications';
 import './Pages.css';
 
@@ -66,23 +65,15 @@ export default function AuditLogs() {
             <tbody>
               {logs.map((log, i) => (
                 <tr key={log.auditLogId || i}>
-                  <td>{log.createdAt ? parseApiDateTime(log.createdAt).toLocaleString() : '—'}</td>
+                  <td>{log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}</td>
                   <td>
                     <span className="entity-tag">{log.entityType}</span>
                     <span className="table-sub"> #{log.entityId}</span>
-                    {log.meetingTitle && <div className="table-sub">{log.meetingTitle}</div>}
                   </td>
                   <td>{log.action || log.changeType || '—'}</td>
                   <td>{log.changedBy || log.employeeName || '—'}</td>
                   <td className="audit-details">
                     {log.details || log.description || log.newValues || log.oldValues || '—'}
-                    {log.secondaryTimeZoneName && log.startUtc && log.endUtc && (
-                      <div className="table-sub timezone-sub">
-                        {log.secondaryTimeZoneName}: {formatInTimeZone(log.startUtc, log.secondaryTimeZoneName)}
-                        {' '}to{' '}
-                        {formatInTimeZone(log.endUtc, log.secondaryTimeZoneName)}
-                      </div>
-                    )}
                   </td>
                 </tr>
               ))}

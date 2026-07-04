@@ -13,8 +13,7 @@ import {
   removeRoomFromAssignment,
   deleteVideoReservation,
 } from '../api/assignments';
-import { formatInTimeZone, getBrowserTimeZone } from '../api/client';
-import { getEmployees, getTimeZones } from '../api/lookups';
+import { getEmployees } from '../api/lookups';
 import { getRooms } from '../api/rooms';
 import './Pages.css';
 
@@ -29,7 +28,6 @@ export default function AssignmentDetail() {
   const [showOverride, setShowOverride] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [overrideForm, setOverrideForm] = useState({ reason: '', status: 'OVERRIDDEN' });
-  const [timeZones, setTimeZones] = useState([]);
 
   useEffect(() => {
     loadAssignment();
@@ -39,18 +37,16 @@ export default function AssignmentDetail() {
     setLoading(true);
     setError('');
     try {
-      const [base, participants, roomAssignments, videoReservations, employees, rooms, availableTimeZones] = await Promise.all([
+      const [base, participants, roomAssignments, videoReservations, employees, rooms] = await Promise.all([
         getAssignment(assignmentId),
         getParticipants(assignmentId).catch(() => []),
         getAssignmentRoomAssignments(assignmentId).catch(() => []),
         getVideoReservations(assignmentId).catch(() => []),
         getEmployees().catch(() => []),
         getRooms().catch(() => []),
-        getTimeZones().catch(() => []),
       ]);
       const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
       const roomById = new Map(rooms.map((room) => [room.roomId, room]));
-      setTimeZones(availableTimeZones || []);
       setAssignment({
         ...base,
         participants: participants.map((participant) => ({
@@ -132,18 +128,15 @@ export default function AssignmentDetail() {
     }
   }
 
-  const displayTimeZone = assignment?.organizerTimeZone || getBrowserTimeZone();
-  const browserTimeZone = getBrowserTimeZone();
-  // Compare actual formatted output, not timezone names — Asia/Kolkata and Asia/Calcutta
-  // are the same offset so should not produce a duplicate row.
-  const browserStartFormatted = assignment?.startUtc ? formatInTimeZone(assignment.startUtc, browserTimeZone) : null;
-  const organizerStartFormatted = assignment?.startUtc ? formatInTimeZone(assignment.startUtc, displayTimeZone) : null;
-  const showBrowserRow = browserTimeZone !== displayTimeZone && browserStartFormatted !== organizerStartFormatted;
+  function formatDateTime(utc) {
+    if (!utc) return 'N/A';
+    return new Date(utc).toLocaleString();
+  }
+
   const canCancel = assignment && (
     isAdmin() || isManager() || user?.employeeId === assignment.organizerId
   );
   const canOverride = isAdmin() || isManager();
-  const secondaryTimeZone = timeZones.find((timeZone) => timeZone.timeZoneId === assignment?.secondaryTimeZoneId);
 
   if (loading) return <div className="page-loading">Loading...</div>;
   if (error) return <div className="page"><div className="auth-error">{error}</div></div>;
@@ -172,22 +165,8 @@ export default function AssignmentDetail() {
           <h3>Meeting Info</h3>
           <div className="detail-row"><span>Title:</span><span>{assignment.meetingTitle}</span></div>
           <div className="detail-row"><span>Description:</span><span>{assignment.description || 'N/A'}</span></div>
-          <div className="detail-row"><span>Organizer Timezone:</span><span>{displayTimeZone}</span></div>
-          <div className="detail-row"><span>Start ({displayTimeZone}):</span><span>{formatInTimeZone(assignment.startUtc, displayTimeZone)}</span></div>
-          <div className="detail-row"><span>End ({displayTimeZone}):</span><span>{formatInTimeZone(assignment.endUtc, displayTimeZone)}</span></div>
-          {showBrowserRow && (
-            <>
-              <div className="detail-row"><span>Start ({browserTimeZone}):</span><span>{formatInTimeZone(assignment.startUtc, browserTimeZone)}</span></div>
-              <div className="detail-row"><span>End ({browserTimeZone}):</span><span>{formatInTimeZone(assignment.endUtc, browserTimeZone)}</span></div>
-            </>
-          )}
-          {secondaryTimeZone && (
-            <>
-              <div className="detail-row"><span>Secondary Timezone:</span><span>{secondaryTimeZone.zoneName}</span></div>
-              <div className="detail-row"><span>Start ({secondaryTimeZone.zoneName}):</span><span>{formatInTimeZone(assignment.startUtc, secondaryTimeZone.zoneName)}</span></div>
-              <div className="detail-row"><span>End ({secondaryTimeZone.zoneName}):</span><span>{formatInTimeZone(assignment.endUtc, secondaryTimeZone.zoneName)}</span></div>
-            </>
-          )}
+          <div className="detail-row"><span>Start:</span><span>{formatDateTime(assignment.startUtc)}</span></div>
+          <div className="detail-row"><span>End:</span><span>{formatDateTime(assignment.endUtc)}</span></div>
           <div className="detail-row"><span>Priority:</span>
             <span className={`priority-tag ${(assignment.priority || 'medium').toLowerCase()}`}>{assignment.priority || 'MEDIUM'}</span>
           </div>

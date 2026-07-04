@@ -9,9 +9,8 @@ import {
   getAssignmentRoomAssignments,
   getAssignments,
 } from '../api/assignments';
-import { formatInTimeZone, getBrowserTimeZone, parseApiDateTime, toUtcISOString, toLocalDateTimeInput } from '../api/client';
 import { getRooms } from '../api/rooms';
-import { getEmployees, getTimeZones, getLocations, getEmployeesAvailability } from '../api/lookups';
+import { getEmployees, getTimeZones, getLocations } from '../api/lookups';
 import './Pages.css';
 
 export default function AssignmentForm() {
@@ -25,7 +24,6 @@ export default function AssignmentForm() {
     startUtc: '',
     endUtc: '',
     secondaryTimeZoneId: '',
-    organizerTimeZone: getBrowserTimeZone(),
     priority: 'NORMAL',
     isRecurring: 'N',
     recurrencePattern: '',
@@ -35,7 +33,6 @@ export default function AssignmentForm() {
   const [videoReservations, setVideoReservations] = useState([]);
 
   const [employees, setEmployees] = useState([]);
-  const [employeeAvailability, setEmployeeAvailability] = useState({});
   const [rooms, setRooms] = useState([]);
   const [timeZones, setTimeZones] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -52,26 +49,6 @@ export default function AssignmentForm() {
       .catch(() => {});
     getRooms().then(r => setRooms(r || [])).catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (!form.startUtc || !form.endUtc) {
-      setEmployeeAvailability({});
-      return;
-    }
-    const start = new Date(form.startUtc);
-    const end = new Date(form.endUtc);
-    if (isNaN(start) || isNaN(end) || start >= end) {
-      setEmployeeAvailability({});
-      return;
-    }
-    getEmployeesAvailability(toUtcISOString(start), toUtcISOString(end))
-      .then(data => {
-        const map = {};
-        (data || []).forEach(emp => { map[emp.id] = emp.availabilityStatus; });
-        setEmployeeAvailability(map);
-      })
-      .catch(() => setEmployeeAvailability({}));
-  }, [form.startUtc, form.endUtc]);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -137,9 +114,8 @@ export default function AssignmentForm() {
         ...form,
         organizerId: Number(form.organizerId),
         secondaryTimeZoneId: form.secondaryTimeZoneId ? Number(form.secondaryTimeZoneId) : null,
-        organizerTimeZone: form.organizerTimeZone || getBrowserTimeZone(),
-        startUtc: toUtcISOString(form.startUtc),
-        endUtc: toUtcISOString(form.endUtc),
+        startUtc: new Date(form.startUtc).toISOString(),
+        endUtc: new Date(form.endUtc).toISOString(),
       };
       const selectedParticipants = participants
         .filter(p => p.employeeId)
@@ -196,14 +172,14 @@ export default function AssignmentForm() {
       fromUtc: payload.startUtc,
       toUtc: payload.endUtc,
     });
-    const targetStart = parseApiDateTime(payload.startUtc).getTime();
-    const targetEnd = parseApiDateTime(payload.endUtc).getTime();
+    const targetStart = new Date(payload.startUtc).getTime();
+    const targetEnd = new Date(payload.endUtc).getTime();
     const created = [...(matches || [])]
       .sort((a, b) => (b.assignmentId || 0) - (a.assignmentId || 0))
       .find((assignment) => (
         assignment.meetingTitle === payload.meetingTitle &&
-        parseApiDateTime(assignment.startUtc).getTime() === targetStart &&
-        parseApiDateTime(assignment.endUtc).getTime() === targetEnd
+        new Date(assignment.startUtc).getTime() === targetStart &&
+        new Date(assignment.endUtc).getTime() === targetEnd
       ))
       || matches?.[matches.length - 1];
 
@@ -212,19 +188,6 @@ export default function AssignmentForm() {
     }
     return created.assignmentId;
   }
-
-  const nowMin = (() => {
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  })();
-
-  const hasValidScheduleWindow = Boolean(form.startUtc && form.endUtc && Object.keys(employeeAvailability).length);
-  const browserTimeZone = form.organizerTimeZone || getBrowserTimeZone();
-  const selectedSecondaryTimeZone = timeZones.find((timeZone) => String(timeZone.timeZoneId) === String(form.secondaryTimeZoneId));
-  // Preview: convert the datetime-local input (local time) to UTC ISO, then display in secondary TZ
-  const selectedStartUtc = form.startUtc ? toUtcISOString(form.startUtc) : null;
-  const selectedEndUtc = form.endUtc ? toUtcISOString(form.endUtc) : null;
 
   return (
     <div className="page">
@@ -248,24 +211,12 @@ export default function AssignmentForm() {
           <div className="form-row">
             <div className="form-group">
               <label>Start</label>
-              <input type="datetime-local" name="startUtc" value={form.startUtc} onChange={handleChange} min={nowMin} required />
+              <input type="datetime-local" name="startUtc" value={form.startUtc} onChange={handleChange} required />
             </div>
             <div className="form-group">
               <label>End</label>
-              <input type="datetime-local" name="endUtc" value={form.endUtc} onChange={handleChange} min={form.startUtc || nowMin} required />
+              <input type="datetime-local" name="endUtc" value={form.endUtc} onChange={handleChange} required />
             </div>
-          </div>
-          <div className="timezone-note">
-            Meeting times are entered in your browser timezone: <strong>{browserTimeZone}</strong>.
-            They will be stored in UTC and displayed to each attendee in their local timezone.
-          </div>
-          <div className="form-group">
-            <label>Your Timezone (for display in invites)</label>
-            <select name="organizerTimeZone" value={form.organizerTimeZone} onChange={handleChange}>
-              {timeZones.map(tz => (
-                <option key={tz.timeZoneId} value={tz.zoneName}>{tz.zoneName}</option>
-              ))}
-            </select>
           </div>
           <div className="form-row">
             <div className="form-group">
@@ -287,12 +238,6 @@ export default function AssignmentForm() {
               </select>
             </div>
           </div>
-          {selectedSecondaryTimeZone && selectedStartUtc && selectedEndUtc && (
-            <div className="timezone-preview">
-              <div className="timezone-preview-title">Secondary timezone preview</div>
-              <div>{selectedSecondaryTimeZone.zoneName}: {formatInTimeZone(selectedStartUtc, selectedSecondaryTimeZone.zoneName)} to {formatInTimeZone(selectedEndUtc, selectedSecondaryTimeZone.zoneName)}</div>
-            </div>
-          )}
           <div className="form-row">
             <div className="form-group">
               <label>Recurring</label>
@@ -319,20 +264,9 @@ export default function AssignmentForm() {
               <div className="form-group" style={{flex:2}}>
                 <select value={p.employeeId} onChange={e => updateParticipant(idx, 'employeeId', e.target.value)}>
                   <option value="">Select Employee</option>
-                  {[...employees]
-                    .filter(emp => !hasValidScheduleWindow || employeeAvailability[emp.id] !== 'IN_A_CALL')
-                    .sort((a, b) => {
-                      const order = { AVAILABLE: 0, IN_A_CALL: 1 };
-                      const sa = order[employeeAvailability[a.id]] ?? 0;
-                      const sb = order[employeeAvailability[b.id]] ?? 0;
-                      return sa - sb;
-                    })
-                    .map(emp => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName}
-                      </option>
-                    ))
-                  }
+                  {employees.map(emp => (
+                    <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
+                  ))}
                 </select>
               </div>
               <div className="form-group" style={{flex:1}}>

@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.buzzmeet.dto.response.BuildingResponse;
-import com.buzzmeet.dto.response.EmployeeAvailabilityResponse;
 import com.buzzmeet.dto.response.EmployeeLookupResponse;
 import com.buzzmeet.dto.response.LocationResponse;
 import com.buzzmeet.dto.response.RoomTypeResponse;
@@ -53,15 +52,7 @@ public class LookupController {
 	@GetMapping("/api/employees")
 	public ResponseEntity<List<EmployeeLookupResponse>> getEmployees(
 			@RequestParam(required = false) Integer locationId,
-			@RequestParam(required = false) String name) {
-		return ResponseEntity.ok(lookupService.getEmployees(locationId, name));
-	}
-
-	@PreAuthorize("hasAuthority('meeting:view')")
-	@GetMapping("/api/employees/availability")
-	public ResponseEntity<List<EmployeeAvailabilityResponse>> getEmployeesAvailability(
-			@RequestParam String startUtc,
-			@RequestParam String endUtc) {
-		return ResponseEntity.ok(lookupService.getEmployeesAvailability(startUtc, endUtc));
+			@RequestParam(required = false) String title) {
+		return ResponseEntity.ok(lookupService.getEmployees(locationId, title));
 	}
 }
