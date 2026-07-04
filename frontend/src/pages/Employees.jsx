@@ -1,37 +1,24 @@
 import { useState, useEffect } from 'react';
-import { getEmployees, getLocations, getEmployeesAvailability } from '../api/lookups';
+import { getEmployees, getLocations } from '../api/lookups';
 import './Pages.css';
 
 export default function Employees() {
   const [employees, setEmployees] = useState([]);
   const [locations, setLocations] = useState([]);
-  const [filters, setFilters] = useState({ locationId: '', name: '' });
+  const [filters, setFilters] = useState({ locationId: '', title: '' });
   const [loading, setLoading] = useState(true);
-  const [availabilityMap, setAvailabilityMap] = useState({});
 
   useEffect(() => {
     getLocations().then(l => setLocations(l || [])).catch(() => {});
     loadEmployees();
-    refreshAvailability();
   }, []);
-
-  function refreshAvailability() {
-    const now = new Date().toISOString();
-    getEmployeesAvailability(now, now)
-      .then(data => {
-        const map = {};
-        (data || []).forEach(emp => { map[emp.id] = emp.availabilityStatus; });
-        setAvailabilityMap(map);
-      })
-      .catch(() => {});
-  }
 
   async function loadEmployees() {
     setLoading(true);
     try {
       const params = {};
       if (filters.locationId) params.locationId = filters.locationId;
-      if (filters.name) params.name = filters.name;
+      if (filters.title) params.title = filters.title;
       const data = await getEmployees(params);
       setEmployees(Array.isArray(data) ? data : []);
     } catch {
@@ -58,7 +45,7 @@ export default function Employees() {
             <option key={l.id} value={l.id}>{l.city}, {l.country}</option>
           ))}
         </select>
-        <input name="name" value={filters.name} onChange={handleFilterChange} placeholder="Filter by name" />
+        <input name="title" value={filters.title} onChange={handleFilterChange} placeholder="Filter by title" />
         <button className="btn btn-outline btn-sm" onClick={loadEmployees}>Apply</button>
       </div>
 
@@ -75,35 +62,22 @@ export default function Employees() {
                 <th>Email</th>
                 <th>Title</th>
                 <th>Location</th>
-                <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {employees.map(emp => {
-                const status = availabilityMap[emp.id];
-                return (
-                  <tr key={emp.id}>
-                    <td>
-                      <div className="emp-name">
-                        <div className="emp-avatar">{emp.firstName?.[0]}{emp.lastName?.[0]}</div>
-                        <span>{emp.firstName} {emp.lastName}</span>
-                      </div>
-                    </td>
-                    <td>{emp.email}</td>
-                    <td>{emp.title || '—'}</td>
-                    <td>{emp.city ? `${emp.city}, ${emp.country}` : '—'}</td>
-                    <td>
-                      {status === 'AVAILABLE' && (
-                        <span className="status-badge available">Available</span>
-                      )}
-                      {status === 'IN_A_CALL' && (
-                        <span className="status-badge in-a-call">In a Call</span>
-                      )}
-                      {!status && <span className="status-badge inactive">—</span>}
-                    </td>
-                  </tr>
-                );
-              })}
+              {employees.map(emp => (
+                <tr key={emp.id}>
+                  <td>
+                    <div className="emp-name">
+                      <div className="emp-avatar">{emp.firstName?.[0]}{emp.lastName?.[0]}</div>
+                      <span>{emp.firstName} {emp.lastName}</span>
+                    </div>
+                  </td>
+                  <td>{emp.email}</td>
+                  <td>{emp.title || '—'}</td>
+                  <td>{emp.city ? `${emp.city}, ${emp.country}` : '—'}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

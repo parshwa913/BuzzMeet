@@ -9,22 +9,28 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import com.buzzmeet.exception.ResourceNotFoundException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class RoomService {
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final AuditLogWriter auditLogWriter;
+    private final AuditLogService auditLogService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public RoomService(NamedParameterJdbcTemplate jdbc, AuditLogWriter auditLogWriter) {
+    public RoomService(NamedParameterJdbcTemplate jdbc, AuditLogService auditLogService) {
         this.jdbc = jdbc;
-        this.auditLogWriter = auditLogWriter;
+        this.auditLogService = auditLogService;
+    }
+
+    private String toJson(Object obj) {
+        try { return objectMapper.writeValueAsString(obj); } catch (Exception e) { return null; }
     }
 
     public List<Map<String, Object>> getRooms(Integer locationId, Integer buildingId,
             Integer roomTypeId, Integer capacity, String status, Boolean isVideoRoom) {
-        String sql = "SELECT r.RoomId, r.BuildingId, r.RoomTypeId, r.RoomCode, r.RoomName, r.Capacity, r.Floor, r.IsVideoRoom, r.DialInInfo, r.Status, r.Notes, "
-                + "b.BuildingName, b.LocationId, rt.TypeName AS RoomTypeName "
+        String sql = "SELECT r.RoomId AS roomId, r.BuildingId AS buildingId, r.RoomTypeId AS roomTypeId, r.RoomCode AS roomCode, r.RoomName AS roomName, r.Capacity AS capacity, r.Floor AS floor, r.IsVideoRoom AS isVideoRoom, r.DialInInfo AS dialInInfo, r.Status AS status, r.Notes AS notes, "
+                + "b.BuildingName AS buildingName, b.LocationId AS locationId, rt.TypeName AS roomTypeName "
                 + "FROM Rooms r "
                 + "LEFT JOIN Buildings b ON b.BuildingId = r.BuildingId "
                 + "LEFT JOIN Room_Types rt ON rt.RoomTypeId = r.RoomTypeId "
@@ -62,8 +68,8 @@ public class RoomService {
 
     public Map<String, Object> getRoom(Integer roomId) {
         MapSqlParameterSource params = new MapSqlParameterSource("roomId", roomId);
-        String sql = "SELECT r.RoomId, r.BuildingId, r.RoomTypeId, r.RoomCode, r.RoomName, r.Capacity, r.Floor, r.IsVideoRoom, r.DialInInfo, r.Status, r.Notes, "
-                + "b.BuildingName, b.LocationId, rt.TypeName AS RoomTypeName "
+        String sql = "SELECT r.RoomId AS roomId, r.BuildingId AS buildingId, r.RoomTypeId AS roomTypeId, r.RoomCode AS roomCode, r.RoomName AS roomName, r.Capacity AS capacity, r.Floor AS floor, r.IsVideoRoom AS isVideoRoom, r.DialInInfo AS dialInInfo, r.Status AS status, r.Notes AS notes, "
+                + "b.BuildingName AS buildingName, b.LocationId AS locationId, rt.TypeName AS roomTypeName "
                 + "FROM Rooms r "
                 + "LEFT JOIN Buildings b ON b.BuildingId = r.BuildingId "
                 + "LEFT JOIN Room_Types rt ON rt.RoomTypeId = r.RoomTypeId "
@@ -81,7 +87,7 @@ public class RoomService {
                 + "VALUES (:roomId, :buildingId, :roomTypeId, :roomCode, :roomName, :capacity, :floor, :isVideoRoom, :dialInInfo, :status, :notes)";
         MapSqlParameterSource params = buildRoomParameters(roomId, request);
         jdbc.update(sql, params);
-        auditLogWriter.log("ROOM_CREATE", "ROOM", roomId, null, getRoom(roomId));
+        auditLogService.logAction("CREATE", "Room", roomId, null, toJson(request));
     }
 
     public void updateRoom(Integer roomId, Map<String, Object> request) {
@@ -91,22 +97,21 @@ public class RoomService {
         String sql = "UPDATE Rooms SET BuildingId = :buildingId, RoomTypeId = :roomTypeId, RoomCode = :roomCode, RoomName = :roomName, Capacity = :capacity, Floor = :floor, IsVideoRoom = :isVideoRoom, DialInInfo = :dialInInfo, Status = :status, Notes = :notes WHERE RoomId = :roomId";
         MapSqlParameterSource params = buildRoomParameters(roomId, merged);
         jdbc.update(sql, params);
-        auditLogWriter.log("ROOM_UPDATE", "ROOM", roomId, existing, getRoom(roomId));
+        auditLogService.logAction("UPDATE", "Room", roomId, toJson(existing), toJson(merged));
     }
 
     public void deleteRoom(Integer roomId) {
-        Map<String, Object> oldValues = getRoom(roomId);
         String sql = "DELETE FROM Rooms WHERE RoomId = :roomId";
         MapSqlParameterSource params = new MapSqlParameterSource("roomId", roomId);
         int updated = jdbc.update(sql, params);
         if (updated == 0) {
             throw new ResourceNotFoundException("Room not found: " + roomId);
         }
-        auditLogWriter.log("ROOM_DELETE", "ROOM", roomId, oldValues, null);
+        auditLogService.logAction("DELETE", "Room", roomId, null, null);
     }
 
     public List<Map<String, Object>> getRoomAvailability(Integer roomId, String startUtc, String endUtc) {
-        String sql = "SELECT ma.MeetingAssignmentId, ma.AssignmentId, ma.StartUTC, ma.EndUTC, ma.Status FROM Meeting_Assignments ma "
+        String sql = "SELECT ma.MeetingAssignmentId AS meetingAssignmentId, ma.AssignmentId AS assignmentId, ma.StartUTC AS startUtc, ma.EndUTC AS endUtc, ma.Status AS status FROM Meeting_Assignments ma "
                 + "WHERE ma.RoomId = :roomId "
                 + "AND ma.StartUTC < :endUtc AND ma.EndUTC > :startUtc";
         MapSqlParameterSource params = new MapSqlParameterSource();

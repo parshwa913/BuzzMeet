@@ -6,11 +6,8 @@ WORKDIR /app
 # Copy package.json and package-lock.json (if exists)
 COPY package*.json ./
 
-# Use Rocket Software Artifactory as npm registry
-RUN npm config set registry https://wal-artifactory.rocketsoftware.com:443/artifactory/amc-npm-virtual-central-wal/
-
 # Install dependencies
-RUN npm install --include=dev
+RUN yarn install
 
 # Copy source code
 COPY . .

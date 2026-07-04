@@ -297,6 +297,196 @@
 .priority-tag.medium { background: #fef3c7; color: #b45309; }
 .priority-tag.low { background: #f0fdf4; color: #166534; }
 
+/* ===== Week View ===== */
+.week-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.week-header {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.week-time-gutter {
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.week-day-col-header {
+  flex: 1;
+  text-align: center;
+  padding: 0.5rem 0.25rem;
+  cursor: pointer;
+  border-left: 1px solid #e2e8f0;
+}
+
+.week-day-col-header:hover {
+  background: #eff6ff;
+}
+
+.week-day-col-header.today {
+  background: #eff6ff;
+}
+
+.week-day-name {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.week-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1e293b;
+  width: 28px;
+  height: 28px;
+}
+
+.week-day-num.today-num {
+  background: #3b82f6;
+  color: #fff;
+  border-radius: 50%;
+}
+
+.week-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.week-row {
+  display: flex;
+  min-height: 48px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.week-time-label {
+  width: 64px;
+  flex-shrink: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  text-align: right;
+  border-right: 1px solid #e2e8f0;
+}
+
+.week-cell {
+  flex: 1;
+  border-left: 1px solid #f1f5f9;
+  padding: 1px;
+  cursor: pointer;
+  min-height: 48px;
+}
+
+.week-cell:hover {
+  background: #fafafa;
+}
+
+.week-event {
+  display: block;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.7rem;
+  margin-bottom: 1px;
+  overflow: hidden;
+}
+
+.week-event:hover {
+  opacity: 0.85;
+  text-decoration: none;
+}
+
+.week-event-title {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-event-time {
+  font-size: 0.6rem;
+  opacity: 0.9;
+}
+
+/* ===== Day View ===== */
+.day-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.day-view-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.day-row {
+  display: flex;
+  min-height: 56px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.day-time-label {
+  width: 72px;
+  flex-shrink: 0;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-align: right;
+  border-right: 1px solid #e2e8f0;
+}
+
+.day-cell {
+  flex: 1;
+  padding: 2px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.day-event-block {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #fff;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.day-event-block:hover {
+  opacity: 0.85;
+  text-decoration: none;
+}
+
+.day-event-block-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.day-event-block-time {
+  font-size: 0.75rem;
+  opacity: 0.9;
+}
+
 @media (max-width: 1024px) {
   .dashboard {
     flex-direction: column;

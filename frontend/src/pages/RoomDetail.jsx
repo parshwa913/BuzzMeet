@@ -6,7 +6,7 @@ import './Pages.css';
 
 export default function RoomDetail() {
   const { roomId } = useParams();
-  const { canManageRooms } = useAuth();
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [room, setRoom] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +49,7 @@ export default function RoomDetail() {
       <div className="page-header">
         <h1>{room.roomName || room.roomCode}</h1>
         <div className="page-header-actions">
-          {canManageRooms() && (
+          {isAdmin() && (
             <>
               <Link to={`/rooms/${roomId}/edit`} className="btn btn-outline">Edit</Link>
               <button className="btn btn-danger" onClick={handleDelete}>Delete</button>

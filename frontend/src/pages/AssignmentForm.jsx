@@ -1,17 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  addParticipant as addParticipantToAssignment,
-  addRoomToAssignment,
-  addVideoReservation,
-  createAssignment,
-  getAssignmentRoomAssignments,
-  getAssignments,
-} from '../api/assignments';
-import { formatInTimeZone, getBrowserTimeZone, parseApiDateTime, toUtcISOString, toLocalDateTimeInput } from '../api/client';
+import { createAssignment } from '../api/assignments';
 import { getRooms } from '../api/rooms';
-import { getEmployees, getTimeZones, getLocations, getEmployeesAvailability } from '../api/lookups';
+import { getEmployees, getTimeZones, getLocations } from '../api/lookups';
 import './Pages.css';
 
 export default function AssignmentForm() {
@@ -25,8 +17,7 @@ export default function AssignmentForm() {
     startUtc: '',
     endUtc: '',
     secondaryTimeZoneId: '',
-    organizerTimeZone: getBrowserTimeZone(),
-    priority: 'NORMAL',
+    priority: 'MEDIUM',
     isRecurring: 'N',
     recurrencePattern: '',
   });
@@ -35,7 +26,6 @@ export default function AssignmentForm() {
   const [videoReservations, setVideoReservations] = useState([]);
 
   const [employees, setEmployees] = useState([]);
-  const [employeeAvailability, setEmployeeAvailability] = useState({});
   const [rooms, setRooms] = useState([]);
   const [timeZones, setTimeZones] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -53,32 +43,12 @@ export default function AssignmentForm() {
     getRooms().then(r => setRooms(r || [])).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!form.startUtc || !form.endUtc) {
-      setEmployeeAvailability({});
-      return;
-    }
-    const start = new Date(form.startUtc);
-    const end = new Date(form.endUtc);
-    if (isNaN(start) || isNaN(end) || start >= end) {
-      setEmployeeAvailability({});
-      return;
-    }
-    getEmployeesAvailability(toUtcISOString(start), toUtcISOString(end))
-      .then(data => {
-        const map = {};
-        (data || []).forEach(emp => { map[emp.id] = emp.availabilityStatus; });
-        setEmployeeAvailability(map);
-      })
-      .catch(() => setEmployeeAvailability({}));
-  }, [form.startUtc, form.endUtc]);
-
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
   function addParticipant() {
-    setParticipants([...participants, { employeeId: '', status: 'ATTENDEE', responseStatus: 'PENDING', responsibility: '' }]);
+    setParticipants([...participants, { employeeId: '', status: 'ATTENDEE', responsibility: '' }]);
   }
 
   function updateParticipant(idx, field, value) {
@@ -137,51 +107,13 @@ export default function AssignmentForm() {
         ...form,
         organizerId: Number(form.organizerId),
         secondaryTimeZoneId: form.secondaryTimeZoneId ? Number(form.secondaryTimeZoneId) : null,
-        organizerTimeZone: form.organizerTimeZone || getBrowserTimeZone(),
-        startUtc: toUtcISOString(form.startUtc),
-        endUtc: toUtcISOString(form.endUtc),
+        startUtc: new Date(form.startUtc).toISOString(),
+        endUtc: new Date(form.endUtc).toISOString(),
+        participants: participants.filter(p => p.employeeId).map(p => ({ ...p, employeeId: Number(p.employeeId) })),
+        roomAssignments: roomAssignments.filter(r => r.roomId).map(r => ({ ...r, roomId: Number(r.roomId) })),
+        videoReservations: videoReservations.filter(v => v.videoTitle),
       };
-      const selectedParticipants = participants
-        .filter(p => p.employeeId)
-        .map(p => ({ ...p, employeeId: Number(p.employeeId) }));
-      const selectedRooms = roomAssignments
-        .filter(r => r.roomId)
-        .map(r => ({
-          ...r,
-          roomId: Number(r.roomId),
-          startUtc: payload.startUtc,
-          endUtc: payload.endUtc,
-          status: 'RESERVED',
-        }));
-      const selectedVideos = videoReservations
-        .filter(v => v.videoTitle)
-        .map(v => ({
-          ...v,
-          locationId: v.locationId ? Number(v.locationId) : null,
-          timeZoneId: v.timeZoneId ? Number(v.timeZoneId) : null,
-          status: 'CONFIRMED',
-        }));
-
-      if (selectedVideos.length > 0 && selectedRooms.length === 0) {
-        setError('Add at least one room before adding a video reservation');
-        setLoading(false);
-        return;
-      }
-
       await createAssignment(payload);
-      const assignmentId = await findCreatedAssignmentId(payload);
-      await Promise.all(selectedParticipants.map(p => addParticipantToAssignment(assignmentId, p)));
-      for (const room of selectedRooms) {
-        await addRoomToAssignment(assignmentId, room);
-      }
-      if (selectedVideos.length > 0) {
-        const savedRooms = await getAssignmentRoomAssignments(assignmentId);
-        const primaryRoom = savedRooms.find(room => room.isPrimaryRoom === 'Y') || savedRooms[0];
-        await Promise.all(selectedVideos.map(video => addVideoReservation(assignmentId, {
-          ...video,
-          meetingAssignmentId: primaryRoom.meetingAssignmentId,
-        })));
-      }
       navigate('/assignments');
     } catch (err) {
       setError(err.message || 'Failed to create meeting');
@@ -189,42 +121,6 @@ export default function AssignmentForm() {
       setLoading(false);
     }
   }
-
-  async function findCreatedAssignmentId(payload) {
-    const matches = await getAssignments({
-      organizerId: payload.organizerId,
-      fromUtc: payload.startUtc,
-      toUtc: payload.endUtc,
-    });
-    const targetStart = parseApiDateTime(payload.startUtc).getTime();
-    const targetEnd = parseApiDateTime(payload.endUtc).getTime();
-    const created = [...(matches || [])]
-      .sort((a, b) => (b.assignmentId || 0) - (a.assignmentId || 0))
-      .find((assignment) => (
-        assignment.meetingTitle === payload.meetingTitle &&
-        parseApiDateTime(assignment.startUtc).getTime() === targetStart &&
-        parseApiDateTime(assignment.endUtc).getTime() === targetEnd
-      ))
-      || matches?.[matches.length - 1];
-
-    if (!created?.assignmentId) {
-      throw new Error('Meeting was created, but the new assignment ID could not be resolved');
-    }
-    return created.assignmentId;
-  }
-
-  const nowMin = (() => {
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  })();
-
-  const hasValidScheduleWindow = Boolean(form.startUtc && form.endUtc && Object.keys(employeeAvailability).length);
-  const browserTimeZone = form.organizerTimeZone || getBrowserTimeZone();
-  const selectedSecondaryTimeZone = timeZones.find((timeZone) => String(timeZone.timeZoneId) === String(form.secondaryTimeZoneId));
-  // Preview: convert the datetime-local input (local time) to UTC ISO, then display in secondary TZ
-  const selectedStartUtc = form.startUtc ? toUtcISOString(form.startUtc) : null;
-  const selectedEndUtc = form.endUtc ? toUtcISOString(form.endUtc) : null;
 
   return (
     <div className="page">
@@ -248,33 +144,20 @@ export default function AssignmentForm() {
           <div className="form-row">
             <div className="form-group">
               <label>Start</label>
-              <input type="datetime-local" name="startUtc" value={form.startUtc} onChange={handleChange} min={nowMin} required />
+              <input type="datetime-local" name="startUtc" value={form.startUtc} onChange={handleChange} required />
             </div>
             <div className="form-group">
               <label>End</label>
-              <input type="datetime-local" name="endUtc" value={form.endUtc} onChange={handleChange} min={form.startUtc || nowMin} required />
+              <input type="datetime-local" name="endUtc" value={form.endUtc} onChange={handleChange} required />
             </div>
-          </div>
-          <div className="timezone-note">
-            Meeting times are entered in your browser timezone: <strong>{browserTimeZone}</strong>.
-            They will be stored in UTC and displayed to each attendee in their local timezone.
-          </div>
-          <div className="form-group">
-            <label>Your Timezone (for display in invites)</label>
-            <select name="organizerTimeZone" value={form.organizerTimeZone} onChange={handleChange}>
-              {timeZones.map(tz => (
-                <option key={tz.timeZoneId} value={tz.zoneName}>{tz.zoneName}</option>
-              ))}
-            </select>
           </div>
           <div className="form-row">
             <div className="form-group">
               <label>Priority</label>
               <select name="priority" value={form.priority} onChange={handleChange}>
                 <option value="HIGH">High</option>
-                <option value="NORMAL">Normal</option>
+                <option value="MEDIUM">Medium</option>
                 <option value="LOW">Low</option>
-                <option value="URGENT">Urgent</option>
               </select>
             </div>
             <div className="form-group">
@@ -287,12 +170,6 @@ export default function AssignmentForm() {
               </select>
             </div>
           </div>
-          {selectedSecondaryTimeZone && selectedStartUtc && selectedEndUtc && (
-            <div className="timezone-preview">
-              <div className="timezone-preview-title">Secondary timezone preview</div>
-              <div>{selectedSecondaryTimeZone.zoneName}: {formatInTimeZone(selectedStartUtc, selectedSecondaryTimeZone.zoneName)} to {formatInTimeZone(selectedEndUtc, selectedSecondaryTimeZone.zoneName)}</div>
-            </div>
-          )}
           <div className="form-row">
             <div className="form-group">
               <label>Recurring</label>
@@ -319,27 +196,16 @@ export default function AssignmentForm() {
               <div className="form-group" style={{flex:2}}>
                 <select value={p.employeeId} onChange={e => updateParticipant(idx, 'employeeId', e.target.value)}>
                   <option value="">Select Employee</option>
-                  {[...employees]
-                    .filter(emp => !hasValidScheduleWindow || employeeAvailability[emp.id] !== 'IN_A_CALL')
-                    .sort((a, b) => {
-                      const order = { AVAILABLE: 0, IN_A_CALL: 1 };
-                      const sa = order[employeeAvailability[a.id]] ?? 0;
-                      const sb = order[employeeAvailability[b.id]] ?? 0;
-                      return sa - sb;
-                    })
-                    .map(emp => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName}
-                      </option>
-                    ))
-                  }
+                  {employees.map(emp => (
+                    <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
+                  ))}
                 </select>
               </div>
               <div className="form-group" style={{flex:1}}>
                 <select value={p.status} onChange={e => updateParticipant(idx, 'status', e.target.value)}>
                   <option value="ATTENDEE">Attendee</option>
-                  <option value="ORGANIZER">Organizer</option>
                   <option value="APPROVER">Approver</option>
+                  <option value="OPTIONAL">Optional</option>
                 </select>
               </div>
               <div className="form-group" style={{flex:1}}>

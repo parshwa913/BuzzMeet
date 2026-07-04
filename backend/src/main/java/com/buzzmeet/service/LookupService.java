@@ -1,16 +1,11 @@
 package com.buzzmeet.service;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.buzzmeet.dto.response.BuildingResponse;
-import com.buzzmeet.dto.response.EmployeeAvailabilityResponse;
 import com.buzzmeet.dto.response.EmployeeLookupResponse;
 import com.buzzmeet.dto.response.LocationResponse;
 import com.buzzmeet.dto.response.RoomTypeResponse;
@@ -29,20 +24,17 @@ public class LookupService {
 	private final RoomTypeRepository roomTypeRepository;
 	private final TimeZoneInfoRepository timeZoneInfoRepository;
 	private final EmployeeRepository employeeRepository;
-	private final NamedParameterJdbcTemplate jdbc;
 
 	public LookupService(LocationRepository locationRepository,
 			BuildingRepository buildingRepository,
 			RoomTypeRepository roomTypeRepository,
 			TimeZoneInfoRepository timeZoneInfoRepository,
-			EmployeeRepository employeeRepository,
-			NamedParameterJdbcTemplate jdbc) {
+			EmployeeRepository employeeRepository) {
 		this.locationRepository = locationRepository;
 		this.buildingRepository = buildingRepository;
 		this.roomTypeRepository = roomTypeRepository;
 		this.timeZoneInfoRepository = timeZoneInfoRepository;
 		this.employeeRepository = employeeRepository;
-		this.jdbc = jdbc;
 	}
 
 	@Transactional(readOnly = true)
@@ -99,8 +91,8 @@ public class LookupService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<EmployeeLookupResponse> getEmployees(Integer locationId, String name) {
-		return fetchEmployees(locationId, name).stream()
+	public List<EmployeeLookupResponse> getEmployees(Integer locationId, String title) {
+		return fetchEmployees(locationId, title).stream()
 			.map(employee -> new EmployeeLookupResponse(
 				employee.getId(),
 				employee.getFirstName(),
@@ -113,54 +105,16 @@ public class LookupService {
 			.toList();
 	}
 
-	private List<com.buzzmeet.model.Employee> fetchEmployees(Integer locationId, String name) {
-		if (locationId != null && name != null && !name.isBlank()) {
-			return employeeRepository.findByLocationIdAndNameContainingIgnoreCase(locationId, name);
+	private List<com.buzzmeet.model.Employee> fetchEmployees(Integer locationId, String title) {
+		if (locationId != null && title != null && !title.isBlank()) {
+			return employeeRepository.findByLocationIdAndTitleIgnoreCaseOrderByFirstNameAscLastNameAsc(locationId, title);
 		}
 		if (locationId != null) {
 			return employeeRepository.findByLocationIdOrderByFirstNameAscLastNameAsc(locationId);
 		}
-		if (name != null && !name.isBlank()) {
-			return employeeRepository.findByNameContainingIgnoreCase(name);
+		if (title != null && !title.isBlank()) {
+			return employeeRepository.findByTitleIgnoreCaseOrderByFirstNameAscLastNameAsc(title);
 		}
 		return employeeRepository.findAllByOrderByFirstNameAscLastNameAsc();
-	}
-
-	@Transactional(readOnly = true)
-	public List<EmployeeAvailabilityResponse> getEmployeesAvailability(String startUtc, String endUtc) {
-		// Find all employee IDs that have an overlapping active meeting in the given time range.
-		// Include both participants AND organizers so all people in the same call are marked busy.
-		String busySql = "SELECT DISTINCT mp.EmployeeId FROM Meeting_Participants mp "
-				+ "JOIN Assignments a ON a.AssignmentId = mp.AssignmentId "
-				+ "WHERE a.Status NOT IN ('CANCELLED', 'OVERRIDDEN') "
-				+ "AND a.StartUTC < :endUtc AND a.EndUTC > :startUtc "
-				+ "UNION "
-				+ "SELECT DISTINCT a.OrganizerId FROM Assignments a "
-				+ "WHERE a.Status NOT IN ('CANCELLED', 'OVERRIDDEN') "
-				+ "AND a.StartUTC < :endUtc AND a.EndUTC > :startUtc";
-		MapSqlParameterSource params = new MapSqlParameterSource();
-		params.addValue("startUtc", startUtc);
-		params.addValue("endUtc", endUtc);
-		List<Map<String, Object>> busyRows = jdbc.queryForList(busySql, params);
-		Set<Object> busyEmployeeIds = new java.util.HashSet<>();
-		for (Map<String, Object> row : busyRows) {
-			busyEmployeeIds.add(row.get("EmployeeId"));
-		}
-
-		return employeeRepository.findAllByOrderByFirstNameAscLastNameAsc().stream()
-			.map(employee -> {
-				String status = busyEmployeeIds.contains(employee.getId()) ? "IN_A_CALL" : "AVAILABLE";
-				return new EmployeeAvailabilityResponse(
-					employee.getId(),
-					employee.getFirstName(),
-					employee.getLastName(),
-					employee.getTitle(),
-					employee.getEmail(),
-					employee.getCountry(),
-					employee.getCity(),
-					employee.getLocation().getId(),
-					status);
-			})
-			.toList();
 	}
 }

@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
-import { formatInTimeZone, parseApiDateTime, toUtcISOString } from '../api/client';
-import { getAssignments, getRoomAssignments } from '../api/assignments';
-import { getTimeZones } from '../api/lookups';
+import { getRoomAssignments } from '../api/assignments';
 import { getRooms } from '../api/rooms';
 import { getLocations } from '../api/lookups';
 import './Pages.css';
@@ -10,13 +8,12 @@ export default function RoomAssignments() {
   const [roomAssignments, setRoomAssignments] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [locations, setLocations] = useState([]);
-  const [timeZones, setTimeZones] = useState([]);
   const [filters, setFilters] = useState({ roomId: '', locationId: '', status: '', fromUtc: '', toUtc: '' });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getRooms(), getLocations(), getTimeZones()])
-      .then(([r, l, tz]) => { setRooms(r || []); setLocations(l || []); setTimeZones(tz || []); })
+    Promise.all([getRooms(), getLocations()])
+      .then(([r, l]) => { setRooms(r || []); setLocations(l || []); })
       .catch(() => {});
     loadData();
   }, []);
@@ -28,22 +25,10 @@ export default function RoomAssignments() {
       if (filters.roomId) params.roomId = filters.roomId;
       if (filters.locationId) params.locationId = filters.locationId;
       if (filters.status) params.status = filters.status;
-      if (filters.fromUtc) params.fromUtc = toUtcISOString(filters.fromUtc);
-      if (filters.toUtc) params.toUtc = toUtcISOString(filters.toUtc);
-      const [data, roomData, assignmentData] = await Promise.all([
-        getRoomAssignments(params),
-        rooms.length > 0 ? Promise.resolve(rooms) : getRooms(),
-        getAssignments({ fromUtc: params.fromUtc, toUtc: params.toUtc }),
-      ]);
-      const roomById = new Map((roomData || []).map((room) => [room.roomId, room]));
-      const assignmentById = new Map((assignmentData || []).map((assignment) => [assignment.assignmentId, assignment]));
-      setRoomAssignments(Array.isArray(data)
-        ? data.map((roomAssignment) => ({
-          ...roomById.get(roomAssignment.roomId),
-          ...assignmentById.get(roomAssignment.assignmentId),
-          ...roomAssignment,
-        }))
-        : []);
+      if (filters.fromUtc) params.fromUtc = new Date(filters.fromUtc).toISOString();
+      if (filters.toUtc) params.toUtc = new Date(filters.toUtc).toISOString();
+      const data = await getRoomAssignments(params);
+      setRoomAssignments(Array.isArray(data) ? data : []);
     } catch {
       setRoomAssignments([]);
     } finally {
@@ -57,11 +42,7 @@ export default function RoomAssignments() {
 
   function formatDateTime(utc) {
     if (!utc) return '';
-    return parseApiDateTime(utc).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
-
-  function getSecondaryTimeZone(timeZoneId) {
-    return timeZones.find(timeZone => timeZone.timeZoneId === timeZoneId);
+    return new Date(utc).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
   return (
@@ -113,28 +94,16 @@ export default function RoomAssignments() {
             <tbody>
               {roomAssignments.map((ra, i) => (
                 <tr key={ra.meetingAssignmentId || i}>
-                  {(() => {
-                    const secondaryTimeZone = getSecondaryTimeZone(ra.secondaryTimeZoneId);
-                    return (
-                      <>
                   <td>{ra.roomName || `Room ${ra.roomId}`}</td>
                   <td>{ra.meetingTitle || `Assignment ${ra.assignmentId}`}</td>
                   <td>
                     <div>{formatDateTime(ra.startUtc)}</div>
                     <div className="table-sub">to {formatDateTime(ra.endUtc)}</div>
-                    {secondaryTimeZone && (
-                      <div className="table-sub timezone-sub">
-                        {secondaryTimeZone.zoneName}: {formatInTimeZone(ra.startUtc, secondaryTimeZone.zoneName)}
-                      </div>
-                    )}
                   </td>
-                  <td>{ra.isPrimaryRoom === 'Y' ? 'Primary' : 'Secondary'}</td>
+                  <td>{ra.isPrimaryRoom === 'Y' ? '⭐' : '—'}</td>
                   <td>
                     <span className={`status-badge ${(ra.status || '').toLowerCase()}`}>{ra.status}</span>
                   </td>
-                      </>
-                    );
-                  })()}
                 </tr>
               ))}
             </tbody>

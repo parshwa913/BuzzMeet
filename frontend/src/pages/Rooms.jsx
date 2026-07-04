@@ -6,7 +6,7 @@ import { getLocations, getBuildings, getRoomTypes } from '../api/lookups';
 import './Pages.css';
 
 export default function Rooms() {
-  const { canManageRooms } = useAuth();
+  const { isAdmin } = useAuth();
   const [rooms, setRooms] = useState([]);
   const [locations, setLocations] = useState([]);
   const [buildings, setBuildings] = useState([]);
@@ -60,7 +60,7 @@ export default function Rooms() {
     <div className="page">
       <div className="page-header">
         <h1>Meeting Rooms</h1>
-        {canManageRooms() && (
+        {isAdmin() && (
           <Link to="/rooms/new" className="btn btn-primary">+ Add Room</Link>
         )}
       </div>
@@ -96,7 +96,7 @@ export default function Rooms() {
         <div className="page-loading">Loading rooms...</div>
       ) : rooms.length === 0 ? (
         <div className="empty-state">
-          <p>No rooms found. {canManageRooms() ? 'Start by adding a room.' : 'Try adjusting your filters.'}</p>
+          <p>No rooms found. {isAdmin() ? 'Start by adding a room.' : 'Try adjusting your filters.'}</p>
         </div>
       ) : (
         <div className="card-grid">
@@ -118,7 +118,7 @@ export default function Rooms() {
               </div>
               <div className="room-card-actions">
                 <Link to={`/rooms/${room.roomId}`} className="btn btn-outline btn-sm">View</Link>
-                {canManageRooms() && (
+                {isAdmin() && (
                   <>
                     <Link to={`/rooms/${room.roomId}/edit`} className="btn btn-outline btn-sm">Edit</Link>
                     <button className="btn btn-danger btn-sm" onClick={() => handleDelete(room.roomId)}>Delete</button>

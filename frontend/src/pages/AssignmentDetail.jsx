@@ -1,21 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  cancelAssignment,
-  deleteAssignment,
-  getAssignment,
-  getAssignmentRoomAssignments,
-  getParticipants,
-  getVideoReservations,
-  overrideAssignment,
-  removeParticipant,
-  removeRoomFromAssignment,
-  deleteVideoReservation,
-} from '../api/assignments';
-import { formatInTimeZone, getBrowserTimeZone } from '../api/client';
-import { getEmployees, getTimeZones } from '../api/lookups';
-import { getRooms } from '../api/rooms';
+import { getAssignment, cancelAssignment, overrideAssignment } from '../api/assignments';
 import './Pages.css';
 
 export default function AssignmentDetail() {
@@ -28,53 +14,21 @@ export default function AssignmentDetail() {
   const [showCancel, setShowCancel] = useState(false);
   const [showOverride, setShowOverride] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
-  const [overrideForm, setOverrideForm] = useState({ reason: '', status: 'OVERRIDDEN' });
-  const [timeZones, setTimeZones] = useState([]);
+  const [overrideForm, setOverrideForm] = useState({ reason: '', newStartUtc: '', newEndUtc: '', newRoomId: '' });
 
   useEffect(() => {
-    loadAssignment();
+    getAssignment(assignmentId)
+      .then(setAssignment)
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false));
   }, [assignmentId]);
-
-  async function loadAssignment() {
-    setLoading(true);
-    setError('');
-    try {
-      const [base, participants, roomAssignments, videoReservations, employees, rooms, availableTimeZones] = await Promise.all([
-        getAssignment(assignmentId),
-        getParticipants(assignmentId).catch(() => []),
-        getAssignmentRoomAssignments(assignmentId).catch(() => []),
-        getVideoReservations(assignmentId).catch(() => []),
-        getEmployees().catch(() => []),
-        getRooms().catch(() => []),
-        getTimeZones().catch(() => []),
-      ]);
-      const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
-      const roomById = new Map(rooms.map((room) => [room.roomId, room]));
-      setTimeZones(availableTimeZones || []);
-      setAssignment({
-        ...base,
-        participants: participants.map((participant) => ({
-          ...employeeById.get(participant.employeeId),
-          ...participant,
-        })),
-        roomAssignments: roomAssignments.map((roomAssignment) => ({
-          ...roomById.get(roomAssignment.roomId),
-          ...roomAssignment,
-        })),
-        videoReservations,
-      });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function handleCancel() {
     if (!cancelReason.trim()) return;
     try {
-      await cancelAssignment(assignmentId, { reason: cancelReason, cancelledBy: user?.employeeId });
-      await loadAssignment();
+      await cancelAssignment(assignmentId, cancelReason);
+      const updated = await getAssignment(assignmentId);
+      setAssignment(updated);
       setShowCancel(false);
       setCancelReason('');
     } catch (err) {
@@ -85,65 +39,23 @@ export default function AssignmentDetail() {
   async function handleOverride() {
     try {
       await overrideAssignment(assignmentId, overrideForm);
-      await loadAssignment();
+      const updated = await getAssignment(assignmentId);
+      setAssignment(updated);
       setShowOverride(false);
     } catch (err) {
       alert(err.message);
     }
   }
 
-  async function handleDelete() {
-    if (!window.confirm('Delete this meeting?')) return;
-    try {
-      await deleteAssignment(assignmentId);
-      navigate('/assignments');
-    } catch (err) {
-      alert(err.message);
-    }
+  function formatDateTime(utc) {
+    if (!utc) return 'N/A';
+    return new Date(utc).toLocaleString();
   }
 
-  async function handleRemoveParticipant(participantId) {
-    if (!window.confirm('Remove this participant?')) return;
-    try {
-      await removeParticipant(assignmentId, participantId);
-      await loadAssignment();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  async function handleRemoveRoom(meetingAssignmentId) {
-    if (!window.confirm('Release this room?')) return;
-    try {
-      await removeRoomFromAssignment(assignmentId, meetingAssignmentId);
-      await loadAssignment();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  async function handleDeleteVideo(videoReservationId) {
-    if (!window.confirm('Delete this video reservation?')) return;
-    try {
-      await deleteVideoReservation(videoReservationId);
-      await loadAssignment();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  const displayTimeZone = assignment?.organizerTimeZone || getBrowserTimeZone();
-  const browserTimeZone = getBrowserTimeZone();
-  // Compare actual formatted output, not timezone names — Asia/Kolkata and Asia/Calcutta
-  // are the same offset so should not produce a duplicate row.
-  const browserStartFormatted = assignment?.startUtc ? formatInTimeZone(assignment.startUtc, browserTimeZone) : null;
-  const organizerStartFormatted = assignment?.startUtc ? formatInTimeZone(assignment.startUtc, displayTimeZone) : null;
-  const showBrowserRow = browserTimeZone !== displayTimeZone && browserStartFormatted !== organizerStartFormatted;
   const canCancel = assignment && (
     isAdmin() || isManager() || user?.employeeId === assignment.organizerId
   );
   const canOverride = isAdmin() || isManager();
-  const secondaryTimeZone = timeZones.find((timeZone) => timeZone.timeZoneId === assignment?.secondaryTimeZoneId);
 
   if (loading) return <div className="page-loading">Loading...</div>;
   if (error) return <div className="page"><div className="auth-error">{error}</div></div>;
@@ -158,9 +70,6 @@ export default function AssignmentDetail() {
           {canCancel && assignment.status !== 'CANCELLED' && (
             <button className="btn btn-danger" onClick={() => setShowCancel(true)}>Cancel Meeting</button>
           )}
-          {canCancel && (
-            <button className="btn btn-outline" onClick={handleDelete}>Delete</button>
-          )}
           {canOverride && assignment.status !== 'CANCELLED' && (
             <button className="btn btn-warning" onClick={() => setShowOverride(true)}>Override</button>
           )}
@@ -172,22 +81,8 @@ export default function AssignmentDetail() {
           <h3>Meeting Info</h3>
           <div className="detail-row"><span>Title:</span><span>{assignment.meetingTitle}</span></div>
           <div className="detail-row"><span>Description:</span><span>{assignment.description || 'N/A'}</span></div>
-          <div className="detail-row"><span>Organizer Timezone:</span><span>{displayTimeZone}</span></div>
-          <div className="detail-row"><span>Start ({displayTimeZone}):</span><span>{formatInTimeZone(assignment.startUtc, displayTimeZone)}</span></div>
-          <div className="detail-row"><span>End ({displayTimeZone}):</span><span>{formatInTimeZone(assignment.endUtc, displayTimeZone)}</span></div>
-          {showBrowserRow && (
-            <>
-              <div className="detail-row"><span>Start ({browserTimeZone}):</span><span>{formatInTimeZone(assignment.startUtc, browserTimeZone)}</span></div>
-              <div className="detail-row"><span>End ({browserTimeZone}):</span><span>{formatInTimeZone(assignment.endUtc, browserTimeZone)}</span></div>
-            </>
-          )}
-          {secondaryTimeZone && (
-            <>
-              <div className="detail-row"><span>Secondary Timezone:</span><span>{secondaryTimeZone.zoneName}</span></div>
-              <div className="detail-row"><span>Start ({secondaryTimeZone.zoneName}):</span><span>{formatInTimeZone(assignment.startUtc, secondaryTimeZone.zoneName)}</span></div>
-              <div className="detail-row"><span>End ({secondaryTimeZone.zoneName}):</span><span>{formatInTimeZone(assignment.endUtc, secondaryTimeZone.zoneName)}</span></div>
-            </>
-          )}
+          <div className="detail-row"><span>Start:</span><span>{formatDateTime(assignment.startUtc)}</span></div>
+          <div className="detail-row"><span>End:</span><span>{formatDateTime(assignment.endUtc)}</span></div>
           <div className="detail-row"><span>Priority:</span>
             <span className={`priority-tag ${(assignment.priority || 'medium').toLowerCase()}`}>{assignment.priority || 'MEDIUM'}</span>
           </div>
@@ -206,12 +101,7 @@ export default function AssignmentDetail() {
             {assignment.participants.map((p, i) => (
               <div key={i} className="detail-row">
                 <span>{p.firstName} {p.lastName} ({p.email})</span>
-                <span>
-                  <span className={`role-tag ${(p.status || '').toLowerCase()}`}>{p.status || p.responseStatus}</span>
-                  {canCancel && p.participantId && (
-                    <button className="btn btn-outline btn-sm" onClick={() => handleRemoveParticipant(p.participantId)}>Remove</button>
-                  )}
-                </span>
+                <span className={`role-tag ${(p.status || '').toLowerCase()}`}>{p.status}</span>
               </div>
             ))}
           </div>
@@ -223,12 +113,7 @@ export default function AssignmentDetail() {
             {assignment.roomAssignments.map((r, i) => (
               <div key={i} className="detail-row">
                 <span>{r.roomName || `Room ${r.roomId}`}</span>
-                <span>
-                  {r.isPrimaryRoom === 'Y' ? 'Primary' : 'Secondary'}
-                  {canCancel && r.meetingAssignmentId && (
-                    <button className="btn btn-outline btn-sm" onClick={() => handleRemoveRoom(r.meetingAssignmentId)}>Release</button>
-                  )}
-                </span>
+                <span>{r.isPrimaryRoom === 'Y' ? '⭐ Primary' : 'Secondary'}</span>
               </div>
             ))}
           </div>
@@ -242,9 +127,6 @@ export default function AssignmentDetail() {
                 <div className="detail-row"><span>Title:</span><span>{v.videoTitle}</span></div>
                 {v.connectionLink && <div className="detail-row"><span>Link:</span><span><a href={v.connectionLink} target="_blank" rel="noopener noreferrer">{v.connectionLink}</a></span></div>}
                 {v.dialInInfo && <div className="detail-row"><span>Dial-In:</span><span>{v.dialInInfo}</span></div>}
-                {canCancel && v.videoReservationId && (
-                  <button className="btn btn-outline btn-sm" onClick={() => handleDeleteVideo(v.videoReservationId)}>Delete Video</button>
-                )}
               </div>
             ))}
           </div>
@@ -280,14 +162,22 @@ export default function AssignmentDetail() {
                 onChange={e => setOverrideForm({ ...overrideForm, reason: e.target.value })}
                 rows="2" placeholder="Reason for override" />
             </div>
+            <div className="form-row">
+              <div className="form-group">
+                <label>New Start (UTC)</label>
+                <input type="datetime-local" value={overrideForm.newStartUtc}
+                  onChange={e => setOverrideForm({ ...overrideForm, newStartUtc: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label>New End (UTC)</label>
+                <input type="datetime-local" value={overrideForm.newEndUtc}
+                  onChange={e => setOverrideForm({ ...overrideForm, newEndUtc: e.target.value })} />
+              </div>
+            </div>
             <div className="form-group">
-              <label>Status</label>
-              <select value={overrideForm.status}
-                onChange={e => setOverrideForm({ ...overrideForm, status: e.target.value })}>
-                <option value="OVERRIDDEN">Overridden</option>
-                <option value="SCHEDULED">Scheduled</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
+              <label>New Room ID (optional)</label>
+              <input type="number" value={overrideForm.newRoomId}
+                onChange={e => setOverrideForm({ ...overrideForm, newRoomId: e.target.value })} />
             </div>
             <div className="form-actions">
               <button className="btn btn-warning" onClick={handleOverride}>Override</button>

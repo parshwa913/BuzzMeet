@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { formatInTimeZone, parseApiDateTime } from '../api/client';
 import { getNotifications } from '../api/notifications';
 import './Pages.css';
 
@@ -43,19 +42,9 @@ export default function Notifications() {
               <div className="notification-icon">🔔</div>
               <div className="notification-body">
                 <div className="notification-message">{n.message || n.content || 'Notification'}</div>
-                {n.meetingTitle && (
-                  <div className="notification-related">Meeting: {n.meetingTitle}</div>
-                )}
-                {n.secondaryTimeZoneName && n.startUtc && n.endUtc && (
-                  <div className="notification-related table-sub timezone-sub">
-                    {n.secondaryTimeZoneName}: {formatInTimeZone(n.startUtc, n.secondaryTimeZoneName)}
-                    {' '}to{' '}
-                    {formatInTimeZone(n.endUtc, n.secondaryTimeZoneName)}
-                  </div>
-                )}
                 <div className="notification-meta">
-                  {(n.sentAt || n.createdAt) && parseApiDateTime(n.sentAt || n.createdAt).toLocaleString()}
-                  {(n.type || n.notificationType) && <span className="notification-type">{n.type || n.notificationType}</span>}
+                  {n.createdAt && new Date(n.createdAt).toLocaleString()}
+                  {n.type && <span className="notification-type">{n.type}</span>}
                 </div>
               </div>
             </div>

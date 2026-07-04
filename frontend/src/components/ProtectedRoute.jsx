@@ -1,8 +1,8 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
-export default function ProtectedRoute({ children, requiredRole, requiredRoles }) {
-  const { user, loading, hasRole } = useAuth();
+export default function ProtectedRoute({ children, requiredRole }) {
+  const { user, loading } = useAuth();
 
   if (loading) {
     return <div className="page-loading">Loading...</div>;
@@ -12,8 +12,7 @@ export default function ProtectedRoute({ children, requiredRole, requiredRoles }
     return <Navigate to="/login" replace />;
   }
 
-  const allowedRoles = requiredRoles || (requiredRole ? [requiredRole] : []);
-  if (allowedRoles.length > 0 && !allowedRoles.some(hasRole)) {
+  if (requiredRole && !user.roles?.includes(requiredRole)) {
     return <Navigate to="/dashboard" replace />;
   }
 

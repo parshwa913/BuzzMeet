@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { formatInTimeZone, parseApiDateTime } from '../api/client';
 import { getAuditLogs } from '../api/notifications';
 import './Pages.css';
 
 export default function AuditLogs() {
   const [logs, setLogs] = useState([]);
-  const [filters, setFilters] = useState({ entityType: '', entityId: '' });
+  const [filters, setFilters] = useState({
+    entityType: '', entityId: '', employeeName: '', role: '', startDate: '', endDate: ''
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { loadLogs(); }, []);
@@ -16,6 +17,10 @@ export default function AuditLogs() {
       const params = {};
       if (filters.entityType) params.entityType = filters.entityType;
       if (filters.entityId) params.entityId = filters.entityId;
+      if (filters.employeeName) params.employeeName = filters.employeeName;
+      if (filters.role) params.role = filters.role;
+      if (filters.startDate) params.startDate = filters.startDate + ' 00:00:00';
+      if (filters.endDate) params.endDate = filters.endDate + ' 23:59:59';
       const data = await getAuditLogs(params);
       setLogs(Array.isArray(data) ? data : []);
     } catch {
@@ -36,14 +41,23 @@ export default function AuditLogs() {
       </div>
 
       <div className="filters-bar">
+        <input name="employeeName" value={filters.employeeName} onChange={handleFilterChange} placeholder="Search by name" type="text" />
+        <select name="role" value={filters.role} onChange={handleFilterChange}>
+          <option value="">All Roles</option>
+          <option value="ADMIN">Admin</option>
+          <option value="MANAGER">Manager</option>
+          <option value="EMPLOYEE">Employee</option>
+        </select>
         <select name="entityType" value={filters.entityType} onChange={handleFilterChange}>
           <option value="">All Entity Types</option>
-          <option value="ASSIGNMENT">Assignment</option>
-          <option value="ROOM">Room</option>
-          <option value="ROOM_ASSIGNMENT">Room Assignment</option>
-          <option value="VIDEO_RESERVATION">Video Reservation</option>
+          <option value="Assignment">Assignment</option>
+          <option value="Room">Room</option>
+          <option value="Meeting_Assignment">Room Assignment</option>
+          <option value="Video_Reservation">Video Reservation</option>
         </select>
         <input name="entityId" value={filters.entityId} onChange={handleFilterChange} placeholder="Entity ID" type="number" />
+        <input name="startDate" value={filters.startDate} onChange={handleFilterChange} type="date" title="From date" />
+        <input name="endDate" value={filters.endDate} onChange={handleFilterChange} type="date" title="To date" />
         <button className="btn btn-outline btn-sm" onClick={loadLogs}>Apply</button>
       </div>
 
@@ -57,33 +71,25 @@ export default function AuditLogs() {
             <thead>
               <tr>
                 <th>Timestamp</th>
+                <th>Changed By</th>
+                <th>Role</th>
                 <th>Entity</th>
                 <th>Action</th>
-                <th>Changed By</th>
                 <th>Details</th>
               </tr>
             </thead>
             <tbody>
               {logs.map((log, i) => (
-                <tr key={log.auditLogId || i}>
-                  <td>{log.createdAt ? parseApiDateTime(log.createdAt).toLocaleString() : '—'}</td>
+                <tr key={log.logId || i}>
+                  <td>{log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}</td>
+                  <td>{log.employeeName || '—'}</td>
+                  <td><span className="entity-tag">{log.roleName || '—'}</span></td>
                   <td>
                     <span className="entity-tag">{log.entityType}</span>
                     <span className="table-sub"> #{log.entityId}</span>
-                    {log.meetingTitle && <div className="table-sub">{log.meetingTitle}</div>}
                   </td>
-                  <td>{log.action || log.changeType || '—'}</td>
-                  <td>{log.changedBy || log.employeeName || '—'}</td>
-                  <td className="audit-details">
-                    {log.details || log.description || log.newValues || log.oldValues || '—'}
-                    {log.secondaryTimeZoneName && log.startUtc && log.endUtc && (
-                      <div className="table-sub timezone-sub">
-                        {log.secondaryTimeZoneName}: {formatInTimeZone(log.startUtc, log.secondaryTimeZoneName)}
-                        {' '}to{' '}
-                        {formatInTimeZone(log.endUtc, log.secondaryTimeZoneName)}
-                      </div>
-                    )}
-                  </td>
+                  <td>{log.action || '—'}</td>
+                  <td className="audit-details">{log.newValues || log.oldValues || '—'}</td>
                 </tr>
               ))}
             </tbody>
