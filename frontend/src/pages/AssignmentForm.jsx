@@ -8,6 +8,7 @@ import {
   createAssignment,
   getAssignmentRoomAssignments,
   getAssignments,
+  getRoomAssignments,
 } from '../api/assignments';
 import { formatInTimeZone, getBrowserTimeZone, parseApiDateTime, toUtcISOString, toLocalDateTimeInput } from '../api/client';
 import { getRooms } from '../api/rooms';
@@ -122,6 +123,33 @@ export default function AssignmentForm() {
     setVideoReservations(videoReservations.filter((_, i) => i !== idx));
   }
 
+  function overlapsRange(existing, startUtc, endUtc) {
+    const existingStart = parseApiDateTime(existing.startUtc).getTime();
+    const existingEnd = parseApiDateTime(existing.endUtc).getTime();
+    const targetStart = parseApiDateTime(startUtc).getTime();
+    const targetEnd = parseApiDateTime(endUtc).getTime();
+
+    if ([existingStart, existingEnd, targetStart, targetEnd].some(Number.isNaN)) {
+      return false;
+    }
+    return existingStart < targetEnd && existingEnd > targetStart;
+  }
+
+  async function findSelectedRoomConflicts(selectedRooms, startUtc, endUtc) {
+    if (selectedRooms.length === 0) {
+      return [];
+    }
+
+    const uniqueRoomIds = [...new Set(selectedRooms.map(room => room.roomId))];
+    const checks = await Promise.all(uniqueRoomIds.map(async roomId => {
+      const existing = await getRoomAssignments({ roomId, fromUtc: startUtc, toUtc: endUtc, status: 'RESERVED' });
+      const conflicts = (existing || []).filter(item => overlapsRange(item, startUtc, endUtc));
+      return { roomId, conflicts };
+    }));
+
+    return checks.filter(item => item.conflicts.length > 0);
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
@@ -164,6 +192,18 @@ export default function AssignmentForm() {
 
       if (selectedVideos.length > 0 && selectedRooms.length === 0) {
         setError('Add at least one room before adding a video reservation');
+        setLoading(false);
+        return;
+      }
+
+      const roomConflicts = await findSelectedRoomConflicts(selectedRooms, payload.startUtc, payload.endUtc);
+      if (roomConflicts.length > 0) {
+        const roomNames = roomConflicts.map(item => {
+          const selected = rooms.find(room => room.roomId === item.roomId);
+          return selected?.roomName || selected?.roomCode || `Room ${item.roomId}`;
+        });
+        const uniqueRoomNames = [...new Set(roomNames)];
+        setError(`Meeting is already scheduled for the selected date, time, and location (${uniqueRoomNames.join(', ')}). Please choose a different slot.`);
         setLoading(false);
         return;
       }

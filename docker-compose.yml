@@ -33,10 +33,13 @@ services:
     volumes:
       - ./backend/src:/app/src
       - ./backend/pom.xml:/app/pom.xml
+      - maven_cache:/root/.m2
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://database:3306/buzzmeet
       SPRING_DATASOURCE_USERNAME: buzzmeet
       SPRING_DATASOURCE_PASSWORD: buzzmeet123
+      SPRING_DEVTOOLS_RESTART_POLL_INTERVAL: 2000
+      SPRING_DEVTOOLS_RESTART_QUIET_PERIOD: 1000
     depends_on:
       database:
         condition: service_healthy
@@ -56,6 +59,8 @@ services:
       - ./frontend/index.html:/app/index.html
     environment:
       VITE_API_URL: http://localhost:8080
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "1000"
     depends_on:
       - backend
     networks:
@@ -63,6 +68,7 @@ services:
 
 volumes:
   db_data:
+  maven_cache:
 
 networks:
   buzzmeet-network:

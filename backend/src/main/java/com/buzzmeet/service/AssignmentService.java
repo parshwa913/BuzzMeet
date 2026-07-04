@@ -18,6 +18,7 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.buzzmeet.exception.RoomConflictException;
 import com.buzzmeet.exception.ResourceNotFoundException;
 import com.buzzmeet.security.CurrentUserService;
 import com.buzzmeet.security.Permissions;
@@ -237,13 +238,18 @@ public class AssignmentService {
         String endUtc = normalizeUtc(getString(request, "endUtc"), "endUtc");
         List<Map<String, Object>> conflicts = findRoomConflicts(roomId, startUtc, endUtc, null);
         if (!conflicts.isEmpty()) {
+            boolean overrideRequested = isOverrideConflictRequested(request);
+            if (!overrideRequested) {
+                throw new RoomConflictException("Meeting is already scheduled for the selected date, time, and location.");
+            }
             if (!currentUserService.hasAuthority(Permissions.MEETING_OVERRIDE)) {
-                throw new AuthorizationDeniedException("Booking conflict exists. Only managers/admins can override.");
+                throw new AuthorizationDeniedException("Booking conflict exists and explicit override was requested, but you do not have override permission.");
             }
             Map<String, Object> details = new HashMap<>();
             details.put("roomId", roomId);
             details.put("startUtc", startUtc);
             details.put("endUtc", endUtc);
+            details.put("overrideConflict", true);
             details.put("reason", getString(request, "overrideReason"));
             auditLogWriter.log("MEETING_OVERRIDE", "ASSIGNMENT", assignmentId,
                     Map.of("conflicts", conflicts), details);
@@ -274,14 +280,19 @@ public class AssignmentService {
         String endUtc = normalizeUtc(getStringAny(merged, "endUtc", "EndUTC"), "endUtc");
         List<Map<String, Object>> conflicts = findRoomConflicts(roomId, startUtc, endUtc, meetingAssignmentId);
         if (!conflicts.isEmpty()) {
+            boolean overrideRequested = isOverrideConflictRequested(request);
+            if (!overrideRequested) {
+                throw new RoomConflictException("Meeting is already scheduled for the selected date, time, and location.");
+            }
             if (!currentUserService.hasAuthority(Permissions.MEETING_OVERRIDE)) {
-                throw new AuthorizationDeniedException("Booking conflict exists. Only managers/admins can override.");
+                throw new AuthorizationDeniedException("Booking conflict exists and explicit override was requested, but you do not have override permission.");
             }
             Map<String, Object> details = new HashMap<>();
             details.put("meetingAssignmentId", meetingAssignmentId);
             details.put("roomId", roomId);
             details.put("startUtc", startUtc);
             details.put("endUtc", endUtc);
+            details.put("overrideConflict", true);
             details.put("reason", getString(request, "overrideReason"));
             auditLogWriter.log("MEETING_OVERRIDE", "ASSIGNMENT", assignmentId,
                     Map.of("conflicts", conflicts), details);
@@ -562,6 +573,22 @@ public class AssignmentService {
             }
         }
         return null;
+    }
+
+    private boolean isOverrideConflictRequested(Map<String, Object> request) {
+        Object value = request.get("overrideConflict");
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        if (value instanceof Number number) {
+            return number.intValue() == 1;
+        }
+        if (value instanceof String text) {
+            String normalized = text.trim().toUpperCase();
+            return "Y".equals(normalized) || "YES".equals(normalized)
+                    || "TRUE".equals(normalized) || "1".equals(normalized);
+        }
+        return false;
     }
 
     private String normalizeStatus(String value, String defaultValue, Set<String> allowed, String fieldName) {

@@ -123,6 +123,14 @@
   background: #f1f5f9; color: #64748b;
 }
 
+.status-badge.available {
+  background: #dcfce7; color: #166534;
+}
+
+.status-badge.in-a-call {
+  background: #fef3c7; color: #b45309;
+}
+
 .status-badge.overridden, .status-badge.rescheduled {
   background: #dbeafe; color: #1d4ed8;
 }
@@ -192,6 +200,11 @@
   color: #94a3b8;
 }
 
+.timezone-sub {
+  margin-top: 0.15rem;
+  color: #64748b;
+}
+
 /* Empty State */
 .empty-state {
   text-align: center;
@@ -246,6 +259,29 @@
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 0.75rem;
+}
+
+.timezone-note {
+  margin-top: -0.25rem;
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.timezone-preview {
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #dbeafe;
+  background: #f8fbff;
+  border-radius: 8px;
+  color: #1e293b;
+  font-size: 0.85rem;
+}
+
+.timezone-preview-title {
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 0.2rem;
 }
 
 /* Detail Grid */
@@ -410,34 +446,4 @@
 .text-error {
   color: #dc2626;
   font-size: 0.85rem;
-}
-
-/* Form Fields */
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.form-field label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #475569;
-}
-
-.form-field input,
-.form-field select {
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  color: #1e293b;
-  background: #fff;
-}
-
-.form-field input:focus,
-.form-field select:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
 }
