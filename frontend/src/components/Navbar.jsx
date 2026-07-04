@@ -1,11 +1,9 @@
 import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
 import { useNavigate } from 'react-router-dom';
 import './Navbar.css';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   function handleLogout() {
@@ -28,16 +26,6 @@ export default function Navbar() {
             </span>
           ))}
         </div>
-
-        <button
-          className="theme-toggle"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={isDark ? 'Light mode' : 'Dark mode'}
-        >
-          {isDark ? '☀️' : '🌙'}
-        </button>
-
         <div className="navbar-user">
           <div className="user-avatar">
             {(user?.firstName?.[0] || 'U')}{(user?.lastName?.[0] || '')}

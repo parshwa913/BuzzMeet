@@ -26,6 +26,12 @@ public class GlobalExceptionHandler {
 		return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", request.getRequestURI(), details);
 	}
 
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<ApiErrorResponse> handleIllegalArgument(IllegalArgumentException exception,
+			HttpServletRequest request) {
+		return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request.getRequestURI(), List.of());
+	}
+
 	@ExceptionHandler(ResourceNotFoundException.class)
 	public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException exception,
 			HttpServletRequest request) {
@@ -37,12 +43,6 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 		HttpStatus status = exception instanceof BadCredentialsException ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
 		return buildResponse(status, exception.getMessage(), request.getRequestURI(), List.of());
-	}
-
-	@ExceptionHandler(IllegalArgumentException.class)
-	public ResponseEntity<ApiErrorResponse> handleBadRequest(IllegalArgumentException exception,
-			HttpServletRequest request) {
-		return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), request.getRequestURI(), List.of());
 	}
 
 	@ExceptionHandler(Exception.class)

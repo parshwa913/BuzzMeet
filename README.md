@@ -262,7 +262,7 @@ This will start:
 
 - Backend on port 8080
 - Frontend on port 5173
-- Database on port 3306
+- Database on port 3307
 
 ## Project Structure
 

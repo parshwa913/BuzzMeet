@@ -125,14 +125,13 @@ CREATE TABLE Assignments (
     OrganizerId INT NOT NULL,
     MeetingTitle VARCHAR(150) NOT NULL,
     Description TEXT,
-    StartUTC DATETIME NOT NULL COMMENT 'Always UTC',
-    EndUTC DATETIME NOT NULL COMMENT 'Always UTC',
+    StartUTC DATETIME NOT NULL,
+    EndUTC DATETIME NOT NULL,
     SecondaryTimeZoneId INT NULL,
-    OrganizerTimeZone VARCHAR(100) NULL COMMENT 'IANA timezone of the organizer at scheduling time, e.g. Asia/Kolkata',
     Status VARCHAR(20) NOT NULL,
     Priority VARCHAR(20) NOT NULL,
-    CreatedAt DATETIME NOT NULL COMMENT 'UTC',
-    UpdatedAt DATETIME NOT NULL COMMENT 'UTC',
+    CreatedAt DATETIME NOT NULL,
+    UpdatedAt DATETIME NOT NULL,
     CancelledBy INT NULL,
     OverriddenBy INT NULL,
     PreviousAssignmentId INT NULL,
@@ -234,8 +233,7 @@ INSERT INTO Time_Zones (TimeZoneId, ZoneName, GMTOffsetMinutes, IsDSTSupported, 
     (2, 'America/Sao_Paulo', -180, 'Y', 'Y'),
     (3, 'America/Chicago', -360, 'Y', 'Y'),
     (4, 'Africa/Johannesburg', 120, 'N', 'Y'),
-    (5, 'Europe/Berlin', 60, 'Y', 'Y'),
-    (6, 'Asia/Kolkata', 330, 'N', 'Y');
+    (5, 'Europe/Berlin', 60, 'Y', 'Y');
 
 INSERT INTO Roles (RoleId, RoleName, Description) VALUES
     (1, 'ADMIN', 'Administrative access for scheduler configuration'),
@@ -332,7 +330,6 @@ INSERT INTO Assignments (
     StartUTC,
     EndUTC,
     SecondaryTimeZoneId,
-    OrganizerTimeZone,
     Status,
     Priority,
     CreatedAt,
@@ -343,10 +340,10 @@ INSERT INTO Assignments (
     IsRecurring,
     RecurrencePattern
 ) VALUES
-    (1001, 31, 'Quarterly Sales Kickoff', 'Cross-region kickoff for quarterly sales targets and launch plans.', '2026-07-01 13:00:00', '2026-07-01 14:30:00', 5, 'Asia/Tokyo', 'SCHEDULED', 'HIGH', '2026-06-18 09:00:00', '2026-06-18 09:30:00', NULL, NULL, NULL, 'N', NULL),
-    (1002, 14, 'Customer Demo Review', 'Review of customer demo flow before the enterprise prospect meeting.', '2026-07-02 15:00:00', '2026-07-02 16:00:00', 2, 'America/Sao_Paulo', 'SCHEDULED', 'NORMAL', '2026-06-19 11:00:00', '2026-06-19 11:20:00', NULL, NULL, NULL, 'N', NULL),
-    (1003, 160, 'Global Engineering Sync', 'Monthly architecture and delivery checkpoint across all regions.', '2026-07-03 08:00:00', '2026-07-03 09:00:00', 1, 'Europe/Berlin', 'SCHEDULED', 'URGENT', '2026-06-20 08:00:00', '2026-06-21 10:10:00', NULL, NULL, NULL, 'Y', 'MONTHLY'),
-    (1004, 160, 'Global Engineering Sync - Follow-up', 'Follow-up session for actions that need deeper review.', '2026-07-10 08:00:00', '2026-07-10 08:45:00', 1, 'Europe/Berlin', 'DRAFT', 'NORMAL', '2026-06-22 14:00:00', '2026-06-22 14:00:00', NULL, NULL, 1003, 'Y', 'WEEKLY');
+    (1001, 31, 'Quarterly Sales Kickoff', 'Cross-region kickoff for quarterly sales targets and launch plans.', '2026-07-01 13:00:00', '2026-07-01 14:30:00', 5, 'SCHEDULED', 'HIGH', '2026-06-18 09:00:00', '2026-06-18 09:30:00', NULL, NULL, NULL, 'N', NULL),
+    (1002, 14, 'Customer Demo Review', 'Review of customer demo flow before the enterprise prospect meeting.', '2026-07-02 15:00:00', '2026-07-02 16:00:00', 2, 'SCHEDULED', 'NORMAL', '2026-06-19 11:00:00', '2026-06-19 11:20:00', NULL, NULL, NULL, 'N', NULL),
+    (1003, 160, 'Global Engineering Sync', 'Monthly architecture and delivery checkpoint across all regions.', '2026-07-03 08:00:00', '2026-07-03 09:00:00', 1, 'SCHEDULED', 'URGENT', '2026-06-20 08:00:00', '2026-06-21 10:10:00', NULL, NULL, NULL, 'Y', 'MONTHLY'),
+    (1004, 160, 'Global Engineering Sync - Follow-up', 'Follow-up session for actions that need deeper review.', '2026-07-10 08:00:00', '2026-07-10 08:45:00', 1, 'DRAFT', 'NORMAL', '2026-06-22 14:00:00', '2026-06-22 14:00:00', NULL, NULL, 1003, 'Y', 'WEEKLY');
 
 INSERT INTO Meeting_Assignments (MeetingAssignmentId, AssignmentId, RoomId, IsPrimaryRoom, StartUTC, EndUTC, Status) VALUES
     (2001, 1001, 103, 'Y', '2026-07-01 13:00:00', '2026-07-01 14:30:00', 'RESERVED'),

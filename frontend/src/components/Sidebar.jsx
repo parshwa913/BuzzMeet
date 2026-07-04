@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import './Sidebar.css';
 
 export default function Sidebar() {
-  const { isAdmin, isManager } = useAuth();
+  const { isManager, canManageRooms } = useAuth();
 
   return (
     <aside className="sidebar">
@@ -38,7 +38,7 @@ export default function Sidebar() {
             <span className="nav-icon">🚪</span>
             <span>Browse Rooms</span>
           </NavLink>
-          {isAdmin() && (
+          {canManageRooms() && (
             <NavLink to="/rooms/new" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
               <span className="nav-icon">➕</span>
               <span>Add Room</span>
@@ -52,12 +52,6 @@ export default function Sidebar() {
             <span className="nav-icon">👥</span>
             <span>Employees</span>
           </NavLink>
-          {isAdmin() && (
-            <NavLink to="/employees/new" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <span className="nav-icon">➕</span>
-              <span>Add User</span>
-            </NavLink>
-          )}
         </div>
 
         <div className="nav-section">
@@ -68,27 +62,19 @@ export default function Sidebar() {
           </NavLink>
         </div>
 
-        {isManager() && (
-          <div className="nav-section">
-            <div className="nav-section-label">Admin</div>
-            <NavLink to="/notifications" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <span className="nav-icon">🔔</span>
-              <span>Notifications</span>
+        <div className="nav-section">
+          <div className="nav-section-label">Admin</div>
+          <NavLink to="/notifications" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <span className="nav-icon">🔔</span>
+            <span>Notifications</span>
+          </NavLink>
+          {isManager() && (
+            <NavLink to="/audit-logs" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+              <span className="nav-icon">📜</span>
+              <span>Audit Logs</span>
             </NavLink>
-            {isAdmin() && (
-              <NavLink to="/manage-roles" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="nav-icon">🛡️</span>
-                <span>Manage Roles</span>
-              </NavLink>
-            )}
-            {isAdmin() && (
-              <NavLink to="/audit-logs" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="nav-icon">📜</span>
-                <span>Audit Logs</span>
-              </NavLink>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </nav>
     </aside>
   );

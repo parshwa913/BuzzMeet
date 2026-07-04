@@ -6,9 +6,6 @@ ENV MYSQL_DATABASE=buzzmeet
 ENV MYSQL_USER=buzzmeet
 ENV MYSQL_PASSWORD=buzzmeet123
 
-# Pin MySQL server timezone to UTC via config file (avoids CMD override)
-RUN printf '[mysqld]\ndefault-time-zone = +00:00\n' > /etc/mysql/conf.d/timezone.cnf
-
 # Copy initialization scripts
 COPY *.sql /docker-entrypoint-initdb.d/
 

@@ -1,8 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { formatInTimeZone, parseApiDateTime, toUtcISOString } from '../api/client';
 import { getAssignments } from '../api/assignments';
-import { getTimeZones } from '../api/lookups';
 import './Dashboard.css';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -13,7 +11,6 @@ export default function Dashboard() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [assignments, setAssignments] = useState([]);
-  const [timeZones, setTimeZones] = useState([]);
   const [view, setView] = useState('month');
   const [loading, setLoading] = useState(true);
 
@@ -24,8 +21,8 @@ export default function Dashboard() {
     await Promise.resolve();
     setLoading(true);
     try {
-      const fromUtc = toUtcISOString(new Date(year, month, 1));
-      const toUtc = toUtcISOString(new Date(year, month + 1, 0, 23, 59, 59));
+      const fromUtc = new Date(year, month, 1).toISOString();
+      const toUtc = new Date(year, month + 1, 0, 23, 59, 59).toISOString();
       const data = await getAssignments({ fromUtc, toUtc });
       setAssignments(Array.isArray(data) ? data : []);
     } catch {
@@ -39,10 +36,6 @@ export default function Dashboard() {
     const timer = window.setTimeout(loadAssignments, 0);
     return () => window.clearTimeout(timer);
   }, [month, year]);
-
-  useEffect(() => {
-    getTimeZones().then(data => setTimeZones(Array.isArray(data) ? data : [])).catch(() => setTimeZones([]));
-  }, []);
 
   function prevMonth() {
     setCurrentDate(new Date(year, month - 1, 1));
@@ -71,24 +64,20 @@ export default function Dashboard() {
   function getEventsForDay(day) {
     if (!day) return [];
     return assignments.filter(a => {
-      const start = parseApiDateTime(a.startUtc);
+      const start = new Date(a.startUtc);
       return start.getFullYear() === year && start.getMonth() === month && start.getDate() === day;
     });
   }
 
   function getSelectedDayEvents() {
     return assignments.filter(a => {
-      const start = parseApiDateTime(a.startUtc);
+      const start = new Date(a.startUtc);
       return start.toDateString() === selectedDate.toDateString();
     });
   }
 
   function formatTime(utc) {
-    return parseApiDateTime(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-
-  function getSecondaryTimeZone(timeZoneId) {
-    return timeZones.find(timeZone => timeZone.timeZoneId === timeZoneId);
+    return new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
   const isToday = (day) => {
@@ -231,26 +220,14 @@ export default function Dashboard() {
                   to={`/assignments/${evt.assignmentId}`}
                   className="day-event"
                 >
-                  {(() => {
-                    const secondaryTimeZone = getSecondaryTimeZone(evt.secondaryTimeZoneId);
-                    return (
-                      <>
                   <div className="day-event-color" style={{ background: EVENT_COLORS[i % EVENT_COLORS.length] }}></div>
                   <div className="day-event-info">
                     <div className="day-event-title">{evt.meetingTitle || 'Meeting'}</div>
                     <div className="day-event-time">
                       {formatTime(evt.startUtc)} — {formatTime(evt.endUtc)}
                     </div>
-                    {secondaryTimeZone && (
-                      <div className="day-event-subtime">
-                        {secondaryTimeZone.zoneName}: {formatInTimeZone(evt.startUtc, secondaryTimeZone.zoneName, { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    )}
                     {evt.priority && <span className={`priority-tag ${evt.priority.toLowerCase()}`}>{evt.priority}</span>}
                   </div>
-                      </>
-                    );
-                  })()}
                 </Link>
               ))
             )}

@@ -78,7 +78,9 @@ export default function Login() {
             <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
-
+            <p className="auth-switch">
+              Don't have an account? <Link to="/register">Register</Link>
+            </p>
             <div className="auth-hint">
               <strong>Demo Credentials</strong><br />
               Email: <code>Timothee.Greswell@BuzzwordSolutions.com</code><br />
