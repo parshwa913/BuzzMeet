@@ -17,7 +17,8 @@ export default function Landing() {
             <Link to="/dashboard" className="btn btn-primary">Dashboard</Link>
           ) : (
             <>
-              <Link to="/login" className="btn btn-primary">Sign In</Link>
+              <Link to="/login" className="btn btn-outline">Sign In</Link>
+              <Link to="/register" className="btn btn-primary">Get Started</Link>
             </>
           )}
         </div>
@@ -31,7 +32,7 @@ export default function Landing() {
             and participant coordination across your entire organization.
           </p>
           <div className="hero-actions">
-            <Link to={user ? '/dashboard' : '/login'} className="btn btn-primary btn-lg">
+            <Link to={user ? '/dashboard' : '/register'} className="btn btn-primary btn-lg">
               {user ? 'Go to Dashboard' : 'Start Scheduling'}
             </Link>
             <a href="#features" className="btn btn-outline btn-lg">Learn More</a>
@@ -82,7 +83,7 @@ export default function Landing() {
           <div className="feature-card">
             <div className="feature-icon">🔒</div>
             <h3>Role-Based Access</h3>
-            <p>Employees, managers, and admins each see features appropriate to their role.</p>
+            <p>Employees, organizers, approvers, and admins each see features appropriate to their role.</p>
           </div>
           <div className="feature-card">
             <div className="feature-icon">🌍</div>
@@ -109,7 +110,7 @@ export default function Landing() {
             </ul>
           </div>
           <div className="role-card">
-            <div className="role-badge manager">Manager</div>
+            <div className="role-badge manager">Manager / Organizer</div>
             <ul>
               <li>Create and manage meetings</li>
               <li>Book rooms and add participants</li>
@@ -124,7 +125,6 @@ export default function Landing() {
               <li>Override any assignment</li>
               <li>Global cancel capabilities</li>
               <li>View audit logs</li>
-              <li>Manage user roles</li>
             </ul>
           </div>
         </div>

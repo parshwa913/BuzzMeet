@@ -1,5 +1,6 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect } from 'react';
-import { login as apiLogin, getMe } from '../api/auth';
+import { login as apiLogin, signup as apiSignup, getMe } from '../api/auth';
 
 const AuthContext = createContext(null);
 
@@ -8,7 +9,9 @@ export function AuthProvider({ children }) {
     const saved = localStorage.getItem('buzzmeet_user');
     return saved ? JSON.parse(saved) : null;
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => (
+    Boolean(localStorage.getItem('buzzmeet_token')) && !localStorage.getItem('buzzmeet_user')
+  ));
 
   useEffect(() => {
     const token = localStorage.getItem('buzzmeet_token');
@@ -24,18 +27,25 @@ export function AuthProvider({ children }) {
           setUser(null);
         })
         .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
     }
   }, []);
 
   async function login(email, password) {
     const data = await apiLogin(email, password);
+    return establishSession(data);
+  }
+
+  async function signup(data) {
+    const response = await apiSignup(data);
+    return establishSession(response);
+  }
+
+  async function establishSession(data) {
     localStorage.setItem('buzzmeet_token', data.accessToken);
     const me = {
       employeeId: data.employeeId,
       email: data.email,
-      roles: data.roles,
+      roles: normalizeRoles(data.roles),
       firstName: data.firstName,
       lastName: data.lastName,
       title: data.title,
@@ -43,6 +53,7 @@ export function AuthProvider({ children }) {
     // Fetch full profile
     try {
       const profile = await getMe();
+      profile.roles = normalizeRoles(profile.roles);
       Object.assign(me, profile);
     } catch {
       // use login response data
@@ -59,19 +70,28 @@ export function AuthProvider({ children }) {
   }
 
   function hasRole(role) {
-    return user?.roles?.includes(role) || false;
+    const wanted = role.replace(/^ROLE_/, '').toUpperCase();
+    return user?.roles?.some((userRole) => userRole.replace(/^ROLE_/, '').toUpperCase() === wanted) || false;
   }
 
   function isAdmin() {
-    return hasRole('ROLE_ADMIN');
+    return hasRole('ADMIN');
   }
 
   function isManager() {
-    return hasRole('ROLE_ADMIN') || hasRole('ROLE_MANAGER');
+    return hasRole('ADMIN') || hasRole('MANAGER') || hasRole('APPROVER');
+  }
+
+  function isOrganizer() {
+    return hasRole('EMPLOYEE') || hasRole('ORGANIZER') || hasRole('MANAGER') || hasRole('APPROVER') || hasRole('ADMIN');
+  }
+
+  function canManageRooms() {
+    return hasRole('ADMIN') || hasRole('MANAGER');
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, hasRole, isAdmin, isManager }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, hasRole, isAdmin, isManager, isOrganizer, canManageRooms }}>
       {children}
     </AuthContext.Provider>
   );
@@ -81,4 +101,8 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+function normalizeRoles(roles = []) {
+  return roles.map((role) => String(role).replace(/^ROLE_/, '').toUpperCase());
 }

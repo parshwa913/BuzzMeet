@@ -1,12 +1,11 @@
-import { get, post, put } from './client';
+import { buildQuery, get } from './client';
 
 export function getLocations() {
   return get('/locations');
 }
 
 export function getBuildings(locationId) {
-  const query = locationId ? `?locationId=${locationId}` : '';
-  return get(`/buildings${query}`);
+  return get(`/buildings${buildQuery({ locationId })}`);
 }
 
 export function getRoomTypes() {
@@ -18,25 +17,9 @@ export function getTimeZones() {
 }
 
 export function getEmployees(params = {}) {
-  const query = new URLSearchParams();
-  if (params.locationId) query.append('locationId', params.locationId);
-  if (params.title) query.append('title', params.title);
-  const qs = query.toString();
-  return get(`/employees${qs ? '?' + qs : ''}`);
+  return get(`/employees${buildQuery(params)}`);
 }
 
-export function getRoles() {
-  return get('/roles');
-}
-
-export function getEmployeesWithRoles() {
-  return get('/employees/with-roles');
-}
-
-export function updateEmployeeRole(employeeId, roleId) {
-  return put(`/employees/${employeeId}/role`, { roleId });
-}
-
-export function createEmployee(data) {
-  return post('/employees', data);
+export function getEmployeesAvailability(startUtc, endUtc) {
+  return get(`/employees/availability${buildQuery({ startUtc, endUtc })}`);
 }

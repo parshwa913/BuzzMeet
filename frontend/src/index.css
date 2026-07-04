@@ -13,8 +13,6 @@ body {
   line-height: 1.5;
   color: var(--color-text-secondary);
   background: var(--color-bg-base);
-  color: #1e293b;
-  background: #f8fafc;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -29,7 +27,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 a {
-  color: #3b82f6;
+  color: var(--color-text-link);
   text-decoration: none;
 }
 
@@ -65,26 +63,26 @@ ul {
 }
 
 .btn-primary {
-  background: #3b82f6;
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
 }
 .btn-primary:hover {
-  background: #2563eb;
+  background: var(--color-accent-hover);
 }
 
 .btn-outline {
   background: transparent;
-  color: #475569;
-  border: 1px solid #d1d5db;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-input-border);
 }
 .btn-outline:hover {
-  background: #f1f5f9;
-  border-color: #94a3b8;
+  background: var(--color-bg-subtle);
+  border-color: var(--color-text-faint);
 }
 
 .btn-danger {
   background: #ef4444;
-  color: #fff;
+  color: var(--color-text-inverse);
 }
 .btn-danger:hover {
   background: #dc2626;
@@ -92,7 +90,7 @@ ul {
 
 .btn-warning {
   background: #f59e0b;
-  color: #fff;
+  color: var(--color-text-inverse);
 }
 .btn-warning:hover {
   background: #d97706;
@@ -124,5 +122,5 @@ ul {
   justify-content: center;
   min-height: 60vh;
   font-size: 1.1rem;
-  color: #64748b;
+  color: var(--color-text-subtle);
 }

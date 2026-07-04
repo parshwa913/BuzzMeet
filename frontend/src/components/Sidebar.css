@@ -1,8 +1,8 @@
 .sidebar {
   width: 240px;
   min-height: 100vh;
-  background: #1e293b;
-  color: #e2e8f0;
+  background: var(--color-sidebar-bg);
+  color: var(--color-sidebar-text);
   display: flex;
   flex-direction: column;
   position: fixed;
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 1.25rem 1.25rem 1rem;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid var(--color-sidebar-border);
 }
 
 .sidebar-logo {
@@ -28,7 +28,7 @@
 .sidebar-title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--color-sidebar-title);
 }
 
 .sidebar-nav {
@@ -45,7 +45,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748b;
+  color: var(--color-sidebar-label);
   padding: 0.75rem 1.25rem 0.35rem;
 }
 
@@ -54,7 +54,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 1.25rem;
-  color: #94a3b8;
+  color: var(--color-sidebar-link);
   text-decoration: none;
   font-size: 0.9rem;
   transition: background 0.15s, color 0.15s;
@@ -62,14 +62,14 @@
 }
 
 .nav-item:hover {
-  background: #334155;
-  color: #e2e8f0;
+  background: var(--color-sidebar-surface);
+  color: var(--color-sidebar-text);
 }
 
 .nav-item.active {
-  background: #334155;
-  color: #fff;
-  border-left-color: #3b82f6;
+  background: var(--color-sidebar-surface);
+  color: var(--color-sidebar-title);
+  border-left-color: var(--color-accent);
 }
 
 .nav-icon {

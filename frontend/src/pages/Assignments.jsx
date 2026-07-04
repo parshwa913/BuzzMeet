@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { formatInTimeZone, parseApiDateTime, toUtcISOString } from '../api/client';
 import { getAssignments } from '../api/assignments';
+import { getTimeZones } from '../api/lookups';
 import './Pages.css';
 
 const STATUS_COLORS = {
@@ -12,12 +14,16 @@ const STATUS_COLORS = {
 };
 
 export default function Assignments() {
-  const { user, isManager } = useAuth();
+  const { isOrganizer } = useAuth();
   const [assignments, setAssignments] = useState([]);
+  const [timeZones, setTimeZones] = useState([]);
   const [filters, setFilters] = useState({ status: '', priority: '', fromUtc: '', toUtc: '' });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadAssignments(); }, []);
+  useEffect(() => {
+    loadAssignments();
+    getTimeZones().then(data => setTimeZones(Array.isArray(data) ? data : [])).catch(() => setTimeZones([]));
+  }, []);
 
   async function loadAssignments() {
     setLoading(true);
@@ -25,8 +31,8 @@ export default function Assignments() {
       const params = {};
       if (filters.status) params.status = filters.status;
       if (filters.priority) params.priority = filters.priority;
-      if (filters.fromUtc) params.fromUtc = new Date(filters.fromUtc).toISOString();
-      if (filters.toUtc) params.toUtc = new Date(filters.toUtc).toISOString();
+      if (filters.fromUtc) params.fromUtc = toUtcISOString(filters.fromUtc);
+      if (filters.toUtc) params.toUtc = toUtcISOString(filters.toUtc);
       const data = await getAssignments(params);
       setAssignments(Array.isArray(data) ? data : []);
     } catch {
@@ -42,9 +48,14 @@ export default function Assignments() {
 
   function formatDateTime(utc) {
     if (!utc) return '';
-    return new Date(utc).toLocaleString(undefined, {
+    return parseApiDateTime(utc).toLocaleString(undefined, {
       month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
     });
+  }
+
+  function getSecondaryTimeZone(timeZoneId) {
+    if (!timeZoneId) return null;
+    return timeZones.find(timeZone => timeZone.timeZoneId === Number(timeZoneId));
   }
 
   return (
@@ -57,15 +68,17 @@ export default function Assignments() {
       <div className="filters-bar">
         <select name="status" value={filters.status} onChange={handleFilterChange}>
           <option value="">All Status</option>
-          <option value="ACTIVE">Active</option>
-          <option value="PENDING">Pending</option>
+          <option value="SCHEDULED">Scheduled</option>
+          <option value="DRAFT">Draft</option>
           <option value="CANCELLED">Cancelled</option>
+          <option value="COMPLETED">Completed</option>
           <option value="OVERRIDDEN">Overridden</option>
         </select>
         <select name="priority" value={filters.priority} onChange={handleFilterChange}>
           <option value="">All Priority</option>
+          <option value="URGENT">Urgent</option>
           <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
+          <option value="NORMAL">Normal</option>
           <option value="LOW">Low</option>
         </select>
         <input type="date" name="fromUtc" value={filters.fromUtc} onChange={handleFilterChange} placeholder="From" />
@@ -77,7 +90,7 @@ export default function Assignments() {
         <div className="page-loading">Loading meetings...</div>
       ) : assignments.length === 0 ? (
         <div className="empty-state">
-          <p>No meetings found. {isManager() ? 'Schedule your first meeting!' : 'Check back later.'}</p>
+          <p>No meetings found. {isOrganizer() ? 'Schedule your first meeting!' : 'Check back later.'}</p>
         </div>
       ) : (
         <div className="table-container">
@@ -94,6 +107,10 @@ export default function Assignments() {
             <tbody>
               {assignments.map(a => (
                 <tr key={a.assignmentId}>
+                  {(() => {
+                    const secondaryTimeZone = getSecondaryTimeZone(a.secondaryTimeZoneId);
+                    return (
+                      <>
                   <td>
                     <Link to={`/assignments/${a.assignmentId}`} className="table-link">
                       {a.meetingTitle || 'Untitled Meeting'}
@@ -103,6 +120,11 @@ export default function Assignments() {
                   <td>
                     <div>{formatDateTime(a.startUtc)}</div>
                     <div className="table-sub">to {formatDateTime(a.endUtc)}</div>
+                    {secondaryTimeZone && a.startUtc && (
+                      <div className="table-sub timezone-sub">
+                        {secondaryTimeZone.zoneName}: {formatInTimeZone(a.startUtc, secondaryTimeZone.zoneName)}
+                      </div>
+                    )}
                   </td>
                   <td>
                     {a.priority && (
@@ -116,6 +138,9 @@ export default function Assignments() {
                   <td>
                     <Link to={`/assignments/${a.assignmentId}`} className="btn btn-outline btn-sm">View</Link>
                   </td>
+                      </>
+                    );
+                  })()}
                 </tr>
               ))}
             </tbody>
