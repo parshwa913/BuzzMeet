@@ -32,6 +32,12 @@ public class GlobalExceptionHandler {
 		return buildResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request.getRequestURI(), List.of());
 	}
 
+	@ExceptionHandler(RoomConflictException.class)
+	public ResponseEntity<ApiErrorResponse> handleRoomConflict(RoomConflictException exception,
+			HttpServletRequest request) {
+		return buildResponse(HttpStatus.CONFLICT, exception.getMessage(), request.getRequestURI(), List.of());
+	}
+
 	@ExceptionHandler({ BadCredentialsException.class, AuthorizationDeniedException.class })
 	public ResponseEntity<ApiErrorResponse> handleSecurity(RuntimeException exception,
 			HttpServletRequest request) {

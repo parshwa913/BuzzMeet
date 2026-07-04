@@ -25,6 +25,14 @@ export function getEmployees(params = {}) {
   return get(`/employees${qs ? '?' + qs : ''}`);
 }
 
+export function getEmployeesAvailability(startUtc, endUtc) {
+  const query = new URLSearchParams();
+  if (startUtc) query.append('startUtc', startUtc);
+  if (endUtc) query.append('endUtc', endUtc);
+  const qs = query.toString();
+  return get(`/employees/availability${qs ? '?' + qs : ''}`);
+}
+
 export function getRoles() {
   return get('/roles');
 }

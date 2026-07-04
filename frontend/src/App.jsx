@@ -5,6 +5,7 @@ import Layout from './components/Layout';
 
 import Landing from './pages/Landing';
 import Login from './pages/Login';
+import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Rooms from './pages/Rooms';
 import RoomForm from './pages/RoomForm';
@@ -27,6 +28,7 @@ function App() {
           {/* Public routes */}
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
 
           {/* Protected routes with sidebar layout */}
           <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
@@ -35,11 +37,11 @@ function App() {
             {/* Rooms */}
             <Route path="/rooms" element={<Rooms />} />
             <Route path="/rooms/new" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><RoomForm /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ADMIN', 'MANAGER']}><RoomForm /></ProtectedRoute>
             } />
             <Route path="/rooms/:roomId" element={<RoomDetail />} />
             <Route path="/rooms/:roomId/edit" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><RoomForm /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ADMIN', 'MANAGER']}><RoomForm /></ProtectedRoute>
             } />
 
             {/* Assignments / Meetings */}
@@ -53,7 +55,7 @@ function App() {
             {/* Employees */}
             <Route path="/employees" element={<Employees />} />
             <Route path="/employees/new" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><AddUser /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ROLE_ADMIN', 'ADMIN']}><AddUser /></ProtectedRoute>
             } />
 
             {/* Notifications */}
@@ -61,12 +63,12 @@ function App() {
 
             {/* Manage Roles - Admin only */}
             <Route path="/manage-roles" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><ManageRoles /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ROLE_ADMIN', 'ADMIN']}><ManageRoles /></ProtectedRoute>
             } />
 
             {/* Audit Logs - Admin only */}
             <Route path="/audit-logs" element={
-              <ProtectedRoute requiredRole="ROLE_ADMIN"><AuditLogs /></ProtectedRoute>
+              <ProtectedRoute requiredRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_APPROVER', 'ADMIN', 'MANAGER', 'APPROVER']}><AuditLogs /></ProtectedRoute>
             } />
           </Route>
         </Routes>
